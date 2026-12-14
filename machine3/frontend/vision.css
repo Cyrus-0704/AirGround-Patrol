@@ -1,0 +1,264 @@
+/* Keep the ground map at full height. Only the existing record strip is split. */
+#overview .visionSplit {
+  display:grid;
+  grid-template-columns:clamp(416px,37%,790px) minmax(0,1fr);
+  grid-template-rows:minmax(38px,calc(var(--bar) - 5px)) minmax(0,1fr);
+}
+.visionSplit > .heading {
+  grid-column:2;
+  grid-row:1;
+  height:100%;
+}
+.visionSplit #eventTable { grid-column:2; grid-row:2; }
+.visionSplit #modelStatus {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+.visionSplit #eventTable table { width:100%; table-layout:fixed; }
+.visionSplit #eventTable :is(td,th) {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  padding:5px 9px;
+  font-variant-numeric:tabular-nums;
+}
+.visionSplit #eventTable :is(td,th):first-child { padding-left:var(--pad); }
+.visionSplit #eventTable th:nth-child(1) { width:12%; }
+.visionSplit #eventTable th:nth-child(2) { width:18%; }
+.visionSplit #eventTable th:nth-child(3) { width:16%; }
+.visionSplit #eventTable th:nth-child(5) { width:11%; }
+.visionSplit #eventTable th:nth-child(6) { width:11%; }
+.visionSplit #eventTable th:nth-child(7) { width:13%; }
+.visionSplit #eventTable .truncate { max-width:100%; }
+.visionSplit #eventTable .tag { max-width:100%; padding-inline:6px; }
+.visionSplit #eventTable .plain { padding:2px 0; }
+.visionMain {
+  grid-column:1;
+  grid-row:1/-1;
+  display:grid;
+  grid-template-rows:subgrid;
+  border-right:1px solid var(--line);
+  background:linear-gradient(110deg,#52f0c40a,transparent 70%),var(--panel);
+  min-height:0;
+}
+.visionHeader,.visionRow,.visionStatus,.visionCompact>span,.visionTime,.visionMeta {
+  display:flex;
+  align-items:center;
+  min-width:0;
+}
+.visionHeader { gap:12px; padding:0 var(--pad); border-bottom:1px solid var(--edge); }
+.visionHeader h2 { white-space:nowrap; font-size:15px; gap:8px; }
+.visionHeader h2 svg,.visionCompact svg,.visionOverlay svg { color:var(--mint); width:19px; height:19px; }
+.visionModel,.visionSource,.visionRow strong,.visionMeta,.visionCompact strong,.visionOverlay span {
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.visionModel { color:#c7d2df; font-weight:500; font-size:13px; }
+.visionStatus {
+  gap:6px;
+  white-space:nowrap;
+  margin-left:auto;
+  flex:none;
+  font-weight:550;
+  color:var(--muted);
+  font-size:12px;
+}
+.visionStatus:before {
+  content:"";
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+}
+.visionStatus[data-state=ready],.visionStatus[data-state=busy] { color:var(--mint); }
+.visionStatus[data-state=busy]:before {
+  width:11px;
+  height:11px;
+  background:none;
+  border:2px solid #54efc642;
+  border-left-color:currentColor;
+  border-top-color:currentColor;
+  animation:visionLive .85s linear infinite;
+}
+.visionStatus[data-state=error],.visionStatus[data-state=replay] { color:var(--amber); }
+@keyframes visionLive { to { transform:rotate(360deg); } }
+.visionMain .visionResult {
+  display:grid;
+  grid-template-columns:minmax(0,35%) minmax(0,1fr);
+  align-items:stretch;
+  justify-content:start;
+  gap:clamp(12px,1vw,20px);
+  padding:clamp(8px,1.2vh,14px) var(--pad);
+  min-height:0;
+  border:none;
+  border-radius:0;
+  text-align:left;
+  background:none;
+  color:var(--fg);
+  font-weight:400;
+  white-space:normal;
+}
+.visionMain .visionResult:hover:not(:disabled),.flightInfo .visionCompact:hover:not(:disabled) { background:#ffffff07; }
+.visionMain .visionResult:focus-visible,.flightInfo .visionCompact:focus-visible { outline-offset:-2px; }
+.visionPicture {
+  display:grid;
+  place-items:center;
+  position:relative;
+  overflow:hidden;
+  min-height:0;
+  border-radius:9px;
+  background:#0e1116;
+  box-shadow:0 0 0 1px #ffffff1c;
+}
+.visionPicture>svg { width:28px; height:28px; color:#8897a6; stroke-width:1.35; }
+.visionPicture img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#090c10; }
+.visionSource {
+  position:absolute;
+  inset:auto 0 0;
+  padding:14px 8px 5px;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.02em;
+  color:#fff;
+  background:linear-gradient(transparent,#020507dc);
+  text-shadow:0 1px 3px #000;
+}
+.visionSource:empty,.visionMeta:empty,.visionTime:empty { display:none; }
+.visionCopy {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:clamp(4px,.72vh,10px);
+  min-height:0;
+  min-width:0;
+  overflow:hidden;
+}
+.visionRow { gap:8px; flex:none; }
+.visionRow strong { font-weight:650; font-size:clamp(16px,1.1vw,20px); line-height:1.3; }
+.visionTime { color:#d5dde7; margin-left:auto; font-size:13px; font-weight:550; white-space:nowrap; flex:none; }
+.visionEvidence {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  min-height:0;
+  color:#e5ebf2;
+  font-size:14px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.visionMeta { color:var(--muted); font-size:12px; white-space:pre; flex:none; }
+.visionResult:hover:not(:disabled) .visionMeta { color:var(--mint); }
+.visionSplit [data-tone=ok] strong,.visionCompact[data-tone=ok] strong { color:#83f6d7; }
+.visionSplit [data-tone=warning] strong,.visionCompact[data-tone=warning] strong { color:#ffcc82; }
+.visionSplit [data-tone=danger] strong,.visionCompact[data-tone=danger] strong { color:#ff9c8d; }
+
+.flightInfo .visionCompact {
+  display:grid;
+  gap:5px;
+  width:100%;
+  padding:11px var(--pad);
+  background:linear-gradient(90deg,#54efc609,transparent);
+  color:var(--fg);
+  font-weight:600;
+  font-size:13px;
+  text-align:left;
+  grid-template-columns:minmax(0,1fr);
+  justify-content:stretch;
+  border-radius:0;
+  border:0;
+  border-bottom:1px solid var(--edge);
+}
+.visionCompact>span { gap:7px; }
+.visionCompact svg { width:16px; height:16px; }
+.visionCompact strong,.visionCompact .visionTime { font-size:12px; font-weight:500; color:#d3dbe6; }
+.visionCompact .visionStatus { font-size:12px; }
+#pilot .visionOverlay { display:none; }
+#pilot.focus .visionOverlay {
+  display:flex;
+  position:absolute;
+  left:18px;
+  top:108px;
+  z-index:1;
+  max-width:min(288px,41%);
+  gap:7px;
+  padding:6px 10px;
+  color:#f6fcff;
+  font-size:12px;
+  letter-spacing:.01em;
+  border-radius:10px;
+  background:rgb(7 14 20 / 78%);
+  backdrop-filter:blur(12px);
+  box-shadow:0 2px 8px #0003;
+  border:1px solid #ffffff38;
+}
+.visionOverlay svg { width:16px; height:16px; flex:none; }
+#pilot .visionOverlay:is([data-tone=warning],[data-tone=error]) { color:#ffd18d; }
+#pilot .visionOverlay[data-tone=danger] { color:#ffaea5; }
+#pilot .visionOverlay:hover:not(:disabled) { border-color:var(--mint); background:#101a21ed; }
+
+@media(max-height:830px) and (min-width:961px) {
+  .visionMain .visionResult { padding-block:8px; }
+  .visionEvidence { font-size:13px; line-height:1.4; }
+  .visionCopy { gap:4px; }
+  .visionSplit #eventTable :is(td,th) { padding-block:3px; }
+  .flightInfo .visionCompact { padding-block:8px; gap:3px; }
+}
+@media(min-width:1650px) {
+  .visionHeader h2 { font-size:16px; }
+  .visionHeader .visionStatus,.visionModel,.visionTime,.visionMeta,.visionCompact strong,.visionCompact .visionTime { font-size:13px; }
+  .visionMain .visionResult { grid-template-columns:minmax(0,34%) minmax(0,1fr); }
+  .visionEvidence { font-size:15px; }
+}
+@media(max-width:1400px) {
+  .visionSplit #eventTable :is(td,th) { padding-inline:6px; font-size:12px; }
+  .visionSplit #eventTable th:nth-child(3) { width:17%; }
+  .visionHeader { gap:8px; }
+  .visionHeader h2 { font-size:14px; }
+  .visionSource,.visionModel { font-size:12px; }
+}
+@media(min-width:961px) and (max-width:1210px), (max-width:785px) {
+  .visionSplit #eventTable :is(td,th):nth-child(4) { display:none; }
+  .visionSplit #eventTable th:nth-child(1) { width:14%; }
+  .visionSplit #eventTable th:nth-child(2) { width:21%; }
+  .visionSplit #eventTable th:nth-child(3) { width:21%; }
+  .visionSplit #eventTable th:nth-child(5) { width:14%; }
+  .visionSplit #eventTable th:nth-child(6) { width:14%; }
+  .visionSplit #eventTable th:nth-child(7) { width:16%; }
+}
+@media(max-width:960px) {
+  #overview .visionSplit { grid-template-columns:minmax(0,1fr); grid-template-rows:150px 45px minmax(0,1fr); height:370px; }
+  .visionMain { grid-row:1; grid-template-rows:40px minmax(0,1fr); border-right:0; border-bottom:1px solid var(--line); }
+  .visionSplit > .heading { grid-column:1; grid-row:2; }
+  .visionSplit #eventTable { grid-column:1; grid-row:3; }
+  .visionSplit #eventTable table { min-width:570px; }
+  .visionMain .visionResult { grid-template-columns:minmax(0,min(38%,166px)) minmax(0,1fr); }
+  #pilot.focus .visionOverlay { top:auto; bottom:119px; left:9px; max-width:55%; }
+}
+@media(max-width:540px) {
+  .visionHeader h2 { font-size:13px; gap:5px; }
+  .visionHeader .visionStatus { font-size:11px; }
+  .visionMain .visionResult { gap:9px; }
+  .visionSource { font-size:10px; padding-inline:4px; }
+  .visionEvidence { font-size:12px; line-height:1.4; }
+  .visionMeta,.visionTime { font-size:11px; }
+  .visionRow strong { font-size:14px; }
+  .visionMeta { white-space:nowrap; }
+}
+@media(prefers-reduced-motion:reduce) { .visionStatus[data-state=busy]:before { animation:none; } }
+@media(min-width:961px) and (max-height:705px){
+  #overview .visionSplit{grid-template-rows:34px minmax(0,1fr)}
+  .visionMain .visionResult{padding:6px 9px;gap:9px}
+  .visionCopy{gap:2px}
+  .visionEvidence{font-size:12px;line-height:1.35;-webkit-line-clamp:1}
+  .visionRow strong{font-size:15px}
+  .visionSource,.visionTime,.visionMeta{font-size:11px}
+  .visionHeader{padding-inline:10px}
+  .visionSplit #eventTable :is(td,th){padding-block:3px}
+}
+

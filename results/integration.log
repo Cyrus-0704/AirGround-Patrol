@@ -1,0 +1,8 @@
+PASS fault/retry, no duplicate completion, resource conservation, shadow recovery
+PASS 4 policies x 3 scales, identical results across timer granularity
+PASS three roles, WebSocket fragmentation and flight RTT
+PASS exclusive control, different aircraft, stale lease/sequence, manual silence release
+PASS three H.264 feeds, FFmpeg JPEG decode, mission schemas, exact evidence association
+PASS gap recovery, local JPEG to H.264 fallback, invalid model reply handling
+PASS fault injection, compute restart and live video during AI outage
+PASS read-only replay without other roles

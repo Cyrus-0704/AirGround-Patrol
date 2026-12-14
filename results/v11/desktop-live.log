@@ -1,0 +1,7 @@
+2026-12-14T06:17:52.6613733Z gateway WebView2 158.0.4370.61 http://localhost:8080/ accelerators=False
+2026-12-14T06:17:53.6687789Z flight WebView2 158.0.4370.61 http://localhost:8081/ accelerators=False
+2026-12-14T06:17:56.6798039Z streams [true,"H.264 · WebCodecs","UAV-01\n68 FPS\nUAV-02\n68 FPS\nUAV-03\n67 FPS",true]
+2026-12-14T06:18:02.7634023Z takeoff ["模式\n巡航\n剩余电量\n100 %\n离地高度\n60.8 m\n地速\n16.2 m/s\n升降速\n12.0 m/s\n距起点\n21 m\n机身航向\n307 °\n云台俯角\n35 °\n俯仰 / 横滚\n-35.0° / 0.2°\n位置 X / Z\n138 / 503 m","1280 × 720   ·   63.8 FPS   ·   5.45 Mbps   ·   P95 8 ms"]
+2026-12-14T06:18:07.9775512Z Ctrl+W [false,"已锁定飞行键 · Esc 退出","模式\n手动\n剩余电量\n100 %\n离地高度\n84.2 m\n地速\n2.4 m/s\n升降速\n-3.5 m/s\n距起点\n62 m\n机身航向\n307 °\n云台俯角\n35 °\n俯仰 / 横滚\n-34.5° / 0.0°\n位置 X / Z\n105 / 479 m","1280 × 720   ·   64.0 FPS   ·   5.22 Mbps   ·   P95 9 ms"]
+2026-12-14T06:18:09.3595222Z keys up "模式\n手动\n剩余电量\n100 %\n离地高度\n83.7 m\n地速\n1.2 m/s\n升降速\n-0.1 m/s\n距起点\n66 m\n机身航向\n307 °\n云台俯角\n35 °\n俯仰 / 横滚\n12.2° / 0.1°\n位置 X / Z\n102 / 476 m"
+2026-12-14T06:18:09.4985541Z PASS desktop flight, real video, remote Ctrl+W and release

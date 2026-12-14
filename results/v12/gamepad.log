@@ -1,0 +1,6 @@
+PASS lane visibility independent of aircraft selection
+PASS interrupted inward hold, diagonal 3-second launch and neutral gate
+PASS A/B vertical, right stick gimbal, RB/LB yaw
+PASS left stick / RT / LT speeds [ '6.79', '21.99', '43.99', '0.00' ]
+PASS Y cruise, X return, manual re-entry, disconnect and neutral reconnect
+PASS B plus left stick during descent; no Y launch after touchdown or disconnect

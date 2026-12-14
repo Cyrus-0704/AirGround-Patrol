@@ -1,0 +1,12 @@
+WebView2 158.0.4370.61 browser accelerators enabled: False
+[true,true,true,"http://localhost:8081/","function","function"]
+view: True focused: False ["visible","BODY"]
+{"type":"keyDown","modifiers":2,"code":"KeyW","key":"w","nativeVirtualKeyCode":87,"windowsVirtualKeyCode":87}=>{}
+["MANUAL",-2.1500000000000012,1.1734162110227693,["ControlLeft","KeyW"]]
+[[["ControlLeft",true,true],["KeyW",true,true],["KeyS",true,true],["KeyA",true,true],["KeyD",true,true],["KeyQ",true,true],["KeyE",true,true],["KeyR",true,true],["KeyP",true,true],["KeyH",true,true]],[["ControlLeft",true,true],["KeyW",true,true],["KeyS",true,true],["KeyA",true,true],["KeyD",true,true],["KeyQ",true,true],["KeyE",true,true],["KeyR",true,true],["KeyP",true,true],["KeyH",true,true]],[],false,"已锁定飞行键 · Esc 退出"]
+WebView2 158.0.4370.61 browser accelerators enabled: False
+[true,true,true,"http://localhost:8080/","function","function"]
+view: True focused: False ["visible","BODY"]
+{"type":"keyDown","modifiers":2,"code":"KeyW","key":"w","nativeVirtualKeyCode":87,"windowsVirtualKeyCode":87}=>{}
+["MANUAL",-2.1500000000000012,1.1734162110227693,["ControlLeft","KeyW"]]
+[[["ControlLeft",true,true],["KeyW",true,true],["KeyS",true,true],["KeyA",true,true],["KeyD",true,true],["KeyQ",true,true],["KeyE",true,true],["KeyR",true,true],["KeyP",true,true],["KeyH",true,true]],[["ControlLeft",true,true],["KeyW",true,true],["KeyS",true,true],["KeyA",true,true],["KeyD",true,true],["KeyQ",true,true],["KeyE",true,true],["KeyR",true,true],["KeyP",true,true],["KeyH",true,true]],[],false,"已锁定飞行键 · Esc 退出"]

@@ -1,0 +1,452 @@
+{
+  "started": "2026-12-14T08:52:24.802Z",
+  "seconds": 310.49,
+  "runs": [
+    "dbc9be11-febb-4028-aba6-98da7fb98e2a"
+  ],
+  "resolutions": [
+    "1280x720"
+  ],
+  "video": [
+    {
+      "count": 19569,
+      "mean": 9.265,
+      "p05": 4,
+      "median": 6,
+      "p95": 21,
+      "fps": 63.026,
+      "repeated_or_reordered": 0,
+      "max_gap_ms": 436,
+      "last_seen_ms": 20
+    },
+    {
+      "count": 19565,
+      "mean": 10.798,
+      "p05": 5,
+      "median": 8,
+      "p95": 22,
+      "fps": 63.013,
+      "repeated_or_reordered": 0,
+      "max_gap_ms": 438,
+      "last_seen_ms": 19
+    },
+    {
+      "count": 19566,
+      "mean": 11.99,
+      "p05": 6,
+      "median": 9,
+      "p95": 24,
+      "fps": 63.017,
+      "repeated_or_reordered": 0,
+      "max_gap_ms": 437,
+      "last_seen_ms": 9
+    }
+  ],
+  "rtt_ms": {
+    "count": 286,
+    "mean": 19.951,
+    "p05": 0,
+    "median": 4,
+    "p95": 47
+  },
+  "render_fps": {
+    "count": 1646,
+    "mean": 63.1,
+    "p05": 62,
+    "median": 64,
+    "p95": 64
+  },
+  "ai_ms": {
+    "count": 157,
+    "mean": 1003.153,
+    "p05": 759,
+    "median": 1023,
+    "p95": 1225
+  },
+  "failed_inferences": 0,
+  "cluster_samples": 604,
+  "invalid_resource_totals": 0,
+  "status_online": 618,
+  "status_offline": 0,
+  "control_socket_closes": 0,
+  "observer_visible_samples": 452,
+  "observer_hidden_samples": 1194,
+  "longest_status_gap_ms": 588,
+  "intervals": [
+    {
+      "started": "2026-12-14T08:52:24.802Z",
+      "seconds": 60,
+      "runs": [
+        "dbc9be11-febb-4028-aba6-98da7fb98e2a"
+      ],
+      "resolutions": [
+        "1280x720"
+      ],
+      "video": [
+        {
+          "count": 3729,
+          "mean": 12.842,
+          "p05": 4,
+          "median": 7,
+          "p95": 31,
+          "fps": 62.15,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 393,
+          "last_seen_ms": 4
+        },
+        {
+          "count": 3727,
+          "mean": 14.467,
+          "p05": 5,
+          "median": 8,
+          "p95": 33,
+          "fps": 62.117,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 426,
+          "last_seen_ms": 1
+        },
+        {
+          "count": 3727,
+          "mean": 15.672,
+          "p05": 6,
+          "median": 9,
+          "p95": 35,
+          "fps": 62.117,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 417,
+          "last_seen_ms": 0
+        }
+      ],
+      "rtt_ms": {
+        "count": 60,
+        "mean": 16.1,
+        "p05": 1,
+        "median": 3,
+        "p95": 46
+      },
+      "render_fps": {
+        "count": 317,
+        "mean": 62.148,
+        "p05": 54,
+        "median": 64,
+        "p95": 64
+      },
+      "ai_ms": {
+        "count": 30,
+        "mean": 1058.2,
+        "p05": 815,
+        "median": 1047,
+        "p95": 1366
+      },
+      "failed_inferences": 0,
+      "cluster_samples": 117,
+      "invalid_resource_totals": 0,
+      "status_online": 119,
+      "status_offline": 0,
+      "control_socket_closes": 0,
+      "observer_visible_samples": 0,
+      "observer_hidden_samples": 317,
+      "longest_status_gap_ms": 588
+    },
+    {
+      "started": "2026-12-14T08:52:24.802Z",
+      "seconds": 120,
+      "runs": [
+        "dbc9be11-febb-4028-aba6-98da7fb98e2a"
+      ],
+      "resolutions": [
+        "1280x720"
+      ],
+      "video": [
+        {
+          "count": 7532,
+          "mean": 9.984,
+          "p05": 4,
+          "median": 6,
+          "p95": 24,
+          "fps": 62.767,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 393,
+          "last_seen_ms": 19
+        },
+        {
+          "count": 7530,
+          "mean": 11.421,
+          "p05": 5,
+          "median": 8,
+          "p95": 25,
+          "fps": 62.75,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 426,
+          "last_seen_ms": 17
+        },
+        {
+          "count": 7530,
+          "mean": 12.552,
+          "p05": 6,
+          "median": 8,
+          "p95": 27,
+          "fps": 62.75,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 417,
+          "last_seen_ms": 16
+        }
+      ],
+      "rtt_ms": {
+        "count": 120,
+        "mean": 17.925,
+        "p05": 0,
+        "median": 3,
+        "p95": 46
+      },
+      "render_fps": {
+        "count": 636,
+        "mean": 62.819,
+        "p05": 60,
+        "median": 64,
+        "p95": 64
+      },
+      "ai_ms": {
+        "count": 60,
+        "mean": 1079.983,
+        "p05": 815,
+        "median": 1088,
+        "p95": 1270
+      },
+      "failed_inferences": 0,
+      "cluster_samples": 234,
+      "invalid_resource_totals": 0,
+      "status_online": 239,
+      "status_offline": 0,
+      "control_socket_closes": 0,
+      "observer_visible_samples": 0,
+      "observer_hidden_samples": 636,
+      "longest_status_gap_ms": 588
+    },
+    {
+      "started": "2026-12-14T08:52:24.802Z",
+      "seconds": 180.001,
+      "runs": [
+        "dbc9be11-febb-4028-aba6-98da7fb98e2a"
+      ],
+      "resolutions": [
+        "1280x720"
+      ],
+      "video": [
+        {
+          "count": 11281,
+          "mean": 10.104,
+          "p05": 4,
+          "median": 6,
+          "p95": 22,
+          "fps": 62.672,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 436,
+          "last_seen_ms": 5
+        },
+        {
+          "count": 11277,
+          "mean": 11.503,
+          "p05": 5,
+          "median": 7,
+          "p95": 24,
+          "fps": 62.65,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 438,
+          "last_seen_ms": 4
+        },
+        {
+          "count": 11278,
+          "mean": 12.45,
+          "p05": 6,
+          "median": 8,
+          "p95": 25,
+          "fps": 62.655,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 437,
+          "last_seen_ms": 3
+        }
+      ],
+      "rtt_ms": {
+        "count": 180,
+        "mean": 16,
+        "p05": 0,
+        "median": 3,
+        "p95": 46
+      },
+      "render_fps": {
+        "count": 952,
+        "mean": 62.792,
+        "p05": 60,
+        "median": 64,
+        "p95": 64
+      },
+      "ai_ms": {
+        "count": 90,
+        "mean": 1070.078,
+        "p05": 838,
+        "median": 1060,
+        "p95": 1270
+      },
+      "failed_inferences": 0,
+      "cluster_samples": 350,
+      "invalid_resource_totals": 0,
+      "status_online": 358,
+      "status_offline": 0,
+      "control_socket_closes": 0,
+      "observer_visible_samples": 0,
+      "observer_hidden_samples": 952,
+      "longest_status_gap_ms": 588
+    },
+    {
+      "started": "2026-12-14T08:52:24.802Z",
+      "seconds": 240.16,
+      "runs": [
+        "dbc9be11-febb-4028-aba6-98da7fb98e2a"
+      ],
+      "resolutions": [
+        "1280x720"
+      ],
+      "video": [
+        {
+          "count": 15068,
+          "mean": 9.562,
+          "p05": 4,
+          "median": 6,
+          "p95": 21,
+          "fps": 62.742,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 436,
+          "last_seen_ms": 34
+        },
+        {
+          "count": 15064,
+          "mean": 10.975,
+          "p05": 5,
+          "median": 7,
+          "p95": 23,
+          "fps": 62.725,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 438,
+          "last_seen_ms": 31
+        },
+        {
+          "count": 15065,
+          "mean": 11.951,
+          "p05": 6,
+          "median": 8,
+          "p95": 24,
+          "fps": 62.729,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 437,
+          "last_seen_ms": 30
+        }
+      ],
+      "rtt_ms": {
+        "count": 239,
+        "mean": 18.724,
+        "p05": 0,
+        "median": 4,
+        "p95": 46
+      },
+      "render_fps": {
+        "count": 1271,
+        "mean": 62.834,
+        "p05": 61,
+        "median": 64,
+        "p95": 64
+      },
+      "ai_ms": {
+        "count": 122,
+        "mean": 1040.344,
+        "p05": 815,
+        "median": 1044,
+        "p95": 1228
+      },
+      "failed_inferences": 0,
+      "cluster_samples": 467,
+      "invalid_resource_totals": 0,
+      "status_online": 478,
+      "status_offline": 0,
+      "control_socket_closes": 0,
+      "observer_visible_samples": 77,
+      "observer_hidden_samples": 1194,
+      "longest_status_gap_ms": 588
+    },
+    {
+      "started": "2026-12-14T08:52:24.802Z",
+      "seconds": 300.137,
+      "runs": [
+        "dbc9be11-febb-4028-aba6-98da7fb98e2a"
+      ],
+      "resolutions": [
+        "1280x720"
+      ],
+      "video": [
+        {
+          "count": 18908,
+          "mean": 9.354,
+          "p05": 4,
+          "median": 6,
+          "p95": 21,
+          "fps": 62.998,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 436,
+          "last_seen_ms": 15
+        },
+        {
+          "count": 18904,
+          "mean": 10.871,
+          "p05": 5,
+          "median": 8,
+          "p95": 23,
+          "fps": 62.985,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 438,
+          "last_seen_ms": 13
+        },
+        {
+          "count": 18905,
+          "mean": 12.042,
+          "p05": 6,
+          "median": 9,
+          "p95": 25,
+          "fps": 62.988,
+          "repeated_or_reordered": 0,
+          "max_gap_ms": 437,
+          "last_seen_ms": 11
+        }
+      ],
+      "rtt_ms": {
+        "count": 286,
+        "mean": 19.951,
+        "p05": 0,
+        "median": 4,
+        "p95": 47
+      },
+      "render_fps": {
+        "count": 1591,
+        "mean": 63.069,
+        "p05": 62,
+        "median": 64,
+        "p95": 64
+      },
+      "ai_ms": {
+        "count": 153,
+        "mean": 1008.431,
+        "p05": 763,
+        "median": 1025,
+        "p95": 1225
+      },
+      "failed_inferences": 0,
+      "cluster_samples": 584,
+      "invalid_resource_totals": 0,
+      "status_online": 597,
+      "status_offline": 0,
+      "control_socket_closes": 0,
+      "observer_visible_samples": 397,
+      "observer_hidden_samples": 1194,
+      "longest_status_gap_ms": 588
+    }
+  ]
+}

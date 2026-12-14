@@ -1,0 +1,4 @@
+PASS left and right walls, tangential motion, top, bottom, return at 20/60/144 Hz
+PASS all 9 mission paths with gusts, manual takeover, task switch, rejoin and return
+PASS lake seam, steep terrain speed and handover near bends
+{ steps: 181808, maxDistance: 90.0000000000004, maxHeight: 125 }

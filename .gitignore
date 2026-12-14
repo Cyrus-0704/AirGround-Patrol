@@ -1,0 +1,10 @@
+/.work/
+/dist/
+/.deps/
+/desktop/
+/models/
+/patrol
+/patrol.new
+__pycache__/
+*.pyc
+*.part

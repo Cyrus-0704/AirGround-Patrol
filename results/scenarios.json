@@ -1,0 +1,44 @@
+{
+  "groups": [
+    {
+      "mission": "power",
+      "development": true,
+      "total": 8,
+      "valid": 8,
+      "correct": 7,
+      "normal_flagged": 0,
+      "incident_detected": 3
+    },
+    {
+      "mission": "power",
+      "development": false,
+      "total": 16,
+      "valid": 16,
+      "correct": 14,
+      "normal_flagged": 0,
+      "incident_detected": 6
+    },
+    {
+      "mission": "slide",
+      "development": true,
+      "total": 8,
+      "valid": 8,
+      "correct": 8,
+      "normal_flagged": 0,
+      "incident_detected": 4
+    },
+    {
+      "mission": "slide",
+      "development": false,
+      "total": 16,
+      "valid": 16,
+      "correct": 15,
+      "normal_flagged": 1,
+      "incident_detected": 8
+    }
+  ],
+  "evidence": "scenarios-20261213T180832256276Z.jsonl",
+  "model": "Qwen/Qwen3.5-0.8B",
+  "started": "20261213T180832256276Z",
+  "scope": "Rendered pairs. Views 01-04 used during prompt development. Views 05-12 evaluation only. Expected states are scene settings. Some orientations obscure the tilt."
+}

@@ -1,0 +1,10 @@
+{
+  "mission": "forest",
+  "total": 30,
+  "valid": 30,
+  "correct": 30,
+  "evidence": "holdout-20261213T181554568462Z.jsonl",
+  "normal_flagged": 0,
+  "incident_detected": 18,
+  "scope": "30 newly rendered viewpoints, same terrain. Fog and clear treated as no smoke or fire."
+}

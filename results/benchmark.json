@@ -1,0 +1,95 @@
+{
+  "type": "BENCH_AI",
+  "total": 60,
+  "valid": 60,
+  "correct": 60,
+  "groups": [
+    {
+      "label": "normal",
+      "total": 12,
+      "valid": 12,
+      "correct": 12
+    },
+    {
+      "label": "smoke",
+      "total": 12,
+      "valid": 12,
+      "correct": 12
+    },
+    {
+      "label": "fire",
+      "total": 12,
+      "valid": 12,
+      "correct": 12
+    },
+    {
+      "label": "both",
+      "total": 12,
+      "valid": 12,
+      "correct": 12
+    },
+    {
+      "label": "interference",
+      "total": 12,
+      "valid": 12,
+      "correct": 12
+    }
+  ],
+  "abc": [
+    {
+      "mode": "A",
+      "cpu_pct": 4.1,
+      "ram_mb": 5089.1,
+      "vram_mb": 3855,
+      "elapsed_s": 38.403,
+      "mean_ms": 636.49,
+      "p95_ms": 830.67,
+      "schedule_ms": null,
+      "bursts": 0,
+      "total": 60,
+      "valid": 60,
+      "correct": 60,
+      "failed_pct": 0.0
+    },
+    {
+      "mode": "B",
+      "cpu_pct": 3.02,
+      "ram_mb": 5207.9,
+      "vram_mb": 3838,
+      "elapsed_s": 3.003,
+      "mean_ms": null,
+      "p95_ms": null,
+      "schedule_ms": 16.605,
+      "bursts": 14,
+      "total": 0,
+      "valid": 0,
+      "correct": 0,
+      "failed_pct": null
+    },
+    {
+      "mode": "C",
+      "cpu_pct": 6.89,
+      "ram_mb": 5362.2,
+      "vram_mb": 3853,
+      "elapsed_s": 42.109,
+      "mean_ms": 698.25,
+      "p95_ms": 919.7,
+      "schedule_ms": 19.649,
+      "bursts": 146,
+      "total": 60,
+      "valid": 60,
+      "correct": 60,
+      "failed_pct": 0.0
+    }
+  ],
+  "p95_increase_pct": 10.72,
+  "valid_pct_ac": 100.0,
+  "p95_target_met": true,
+  "valid_target_met": true,
+  "model": "Qwen/Qwen3.5-0.8B",
+  "started_utc": "20261213T181249119305Z",
+  "evidence": "benchmark-20261213T181249119305Z.jsonl",
+  "prompt_sha256": "f1e9a56c5c95e0f79634de1ca5e5eda5f09ce19463297da2496191586997d10e",
+  "unique_images": 60,
+  "scope": "Groups=A. Both normal and fog are no-fire responses for control images. A/C: same order; valid latencies only. B: simulation only, model idle but resident. RAM and CPU Linux-wide, VRAM GPU 0 peak samples. schedule_ms: mean measured selection time per simulated 100k burst."
+}

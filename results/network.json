@@ -1,0 +1,34 @@
+{
+  "role_builds": {
+    "network_stacks": 3,
+    "links": 2,
+    "video_identical": true,
+    "jpeg_matched": true,
+    "model": "isolated HTTP contract fixture",
+    "frames_received_during_compute_outage": 5,
+    "link2": {
+      "offline_after_ms": 1023,
+      "restored_and_checked_ms": 1274
+    },
+    "link1": {
+      "offline_after_ms": 2497,
+      "restored_and_checked_ms": 510
+    }
+  },
+  "sanitized_all": {
+    "network_stacks": 3,
+    "links": 2,
+    "video_identical": true,
+    "jpeg_matched": true,
+    "model": "isolated HTTP contract fixture",
+    "frames_received_during_compute_outage": 5,
+    "link2": {
+      "offline_after_ms": 1019,
+      "restored_and_checked_ms": 1274
+    },
+    "link1": {
+      "offline_after_ms": 2497,
+      "restored_and_checked_ms": 512
+    }
+  }
+}

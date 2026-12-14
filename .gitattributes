@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+Makefile text eol=lf
+*.cmd text eol=crlf
+*.py text eol=lf
+*.agp binary
+*.h264 binary
+*.glb binary
+*.blend binary
+*.hdr binary

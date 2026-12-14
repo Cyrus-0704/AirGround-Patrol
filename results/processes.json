@@ -1,0 +1,45 @@
+{
+  "seconds": 2058.242000102997,
+  "samples": 207,
+  "restarted": false,
+  "gateway": {
+    "start_kib": 20916,
+    "end_kib": 20916,
+    "peak_kib": 20916,
+    "threads": [
+      10,
+      10
+    ],
+    "cpu_core_pct": 0.922
+  },
+  "flight": {
+    "start_kib": 20640,
+    "end_kib": 22176,
+    "peak_kib": 22364,
+    "threads": [
+      10,
+      10
+    ],
+    "cpu_core_pct": 0.692
+  },
+  "compute": {
+    "start_kib": 29204,
+    "end_kib": 29536,
+    "peak_kib": 30536,
+    "threads": [
+      5,
+      5
+    ],
+    "cpu_core_pct": 0.731
+  },
+  "simulator": {
+    "start_kib": 24836,
+    "end_kib": 24836,
+    "peak_kib": 24836,
+    "threads": [
+      1,
+      1
+    ],
+    "cpu_core_pct": 0.105
+  }
+}

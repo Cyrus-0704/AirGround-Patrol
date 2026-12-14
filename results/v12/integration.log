@@ -1,0 +1,27 @@
+cc -D_GNU_SOURCE -I. -Icommon -isystem .deps/usr/include -isystem .deps/usr/include/x86_64-linux-gnu -DWITH_WEB -DWITH_COMPUTE -DWITH_FALLBACK -O2 -g -Wall -Wextra -Wformat=2 -std=gnu11 -pthread main.c common/network.c common/router.c common/record.c common/web.c machine1/transcode.c machine2/compute.c machine2/inference/client.c machine2/gpu_simulator/engine.c machine2/gpu_simulator/sim.c -L.deps/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,.deps/usr/lib/x86_64-linux-gnu -Wl,--disable-new-dtags,-rpath,'$ORIGIN/.deps/usr/lib/x86_64-linux-gnu' -pthread -lm -l:libjson-c.so.5 -lcivetweb -l:libcurl.so.4 -lavcodec -lavutil -lswscale -o "patrol.new"
+mv -f "patrol.new" "patrol"
+./patrol sim-test
+PASS fault/retry, no duplicate completion, resource conservation, shadow recovery
+size,scheduler,completed,avg_wait_ms,p95_ms,utilization_pct,throughput_tps,schedule_ms
+1000,round_robin,50000,42959.781,86017,97.384,497.310,4.242
+1000,least_loaded,50000,42967.251,85966,97.363,497.315,0.925
+1000,resource_aware,50000,42774.259,85799,97.357,498.435,3.643
+1000,topology_aware,50000,42834.553,85915,97.424,498.077,9.891
+5000,round_robin,50000,4589.539,15252,85.882,2116.313,4.429
+5000,least_loaded,50000,4578.638,15198,86.458,2127.116,1.229
+5000,resource_aware,50000,4464.897,15131,86.014,2148.874,4.878
+5000,topology_aware,50000,4386.038,15053,85.141,2136.022,10.048
+10000,round_robin,50000,106.142,3528,73.574,3611.151,4.356
+10000,least_loaded,50000,124.385,3610,74.453,3620.303,0.879
+10000,resource_aware,50000,75.924,3165,70.753,3629.237,5.719
+10000,topology_aware,50000,18.123,2945,70.452,3741.955,13.135
+PASS 4 policies x 3 scales, identical results across timer granularity
+python3 -B tests/integration.py
+PASS three roles, WebSocket fragmentation and flight RTT
+PASS weather from both consoles and wind range checks
+PASS exclusive control, different aircraft, stale lease/sequence, manual silence release
+PASS three H.264 feeds, FFmpeg JPEG decode, mission schemas, exact evidence association
+PASS gap recovery, local JPEG to H.264 fallback, invalid model reply handling
+PASS manual and periodic model progress, skipped simulation requests and reconnect
+PASS fault injection, compute restart and live video during AI outage
+PASS filtered GOP, replay reset and second loop without other roles

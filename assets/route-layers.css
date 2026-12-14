@@ -1,0 +1,33 @@
+.layerToggle,.pilotBar .tools #pilotCorridors,.airspaceBar .layerToggle{
+  pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:#232c35;color:#effdfa;padding:5px 10px;border:1px solid #ffffff32;border-radius:8px;
+  font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+button.layerToggle:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
+.layerToggle[aria-expanded=true]{outline:1px solid #60f6cd}
+.layerToggle[data-mode=custom]{color:#8affdf}
+.routePicker{position:fixed;inset:auto;margin:0;width:min(300px,100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;
+  color:#f4f8ff;background:#171a21fc;border:1px solid #ffffff28;border-radius:19px;
+  box-shadow:0 18px 56px #02040888;padding:15px;font:14px/1.42 system-ui,"Microsoft YaHei UI",sans-serif}
+.routePicker header{display:flex;align-items:center;justify-content:space-between;height:auto;background:transparent;padding:0;gap:8px;border:none}
+.routePicker header strong{font-size:16px;letter-spacing:.02em}
+.routePicker header button{font-size:13px;color:#68f2cf;background:none;border:none;padding:4px}
+.layerModes{margin:13px 0 10px;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:2px;border-radius:11px;background:#0a0c10;padding:3px}
+.layerModes button{border:0;padding:6px 2px;color:#c6ceda;background:none;border-radius:8px;font-size:13px}
+.layerModes button[aria-pressed=true]{background:#35434a;color:#91ffe2;box-shadow:0 0 0 1px #bcffee24 inset}
+.layerRows{display:grid;gap:2px;max-height:min(34vh,300px);overflow:auto}
+.layerRows label{display:flex;align-items:center;gap:11px;padding:9px 8px;border-radius:9px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+.layerRows label:hover{background:#ffffff0c}
+.layerRows input{accent-color:var(--uav);margin:0;width:17px;height:17px;cursor:pointer}
+.layerRows i{width:20px;height:6px;background:color-mix(in srgb,var(--uav) 23%,transparent);border:1px solid var(--uav);border-radius:3px}
+.layerRows small{margin-left:auto;color:#c7d2e0;font-size:11px;font-weight:450}
+.routePicker p{margin:10px 0 0;padding:10px 0 0;border-top:1px solid #ffffff1a;color:#bec9d8;font-size:12px}
+@media(max-width:1250px){
+  .pilotBar .tools #pilotCorridors,.airspaceBar .layerToggle{font-size:11px;gap:6px;padding-inline:7px}
+}
+@media(max-width:1130px){.pilotBar h2{display:none}}
+@media(max-width:540px){
+  .pilotBar{flex-wrap:wrap;justify-content:center;height:auto;padding-block:6px}
+  .pilotBar .tools{width:100%;justify-content:center}
+  .airspaceBar{max-width:calc(100% - 18px);flex-wrap:wrap}
+}

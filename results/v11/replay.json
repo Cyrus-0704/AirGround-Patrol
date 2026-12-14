@@ -1,0 +1,60 @@
+{
+  "duration_ms": 40966,
+  "video_frames": {
+    "1": 2465,
+    "2": 2460,
+    "3": 2456
+  },
+  "keyframes": {
+    "1": 45,
+    "2": 45,
+    "3": 45
+  },
+  "resolutions": [
+    [
+      1280,
+      720
+    ]
+  ],
+  "messages": {
+    "WORLD": 1,
+    "CLUSTER": 84,
+    "MODEL": 41,
+    "TELEMETRY": 213,
+    "PLACEMENT": 21,
+    "FLIGHT_PONG": 38,
+    "AI": 21,
+    "CONTROL": 6,
+    "BENCH_AI": 4
+  },
+  "runs": [
+    "87209848-ea50-48db-b47e-ddb2cbcb53b9"
+  ],
+  "missions": [
+    "forest"
+  ],
+  "aircraft_modes": {
+    "LANDED": 65,
+    "AUTO": 542,
+    "MANUAL": 3,
+    "HOVER": 29
+  },
+  "max_telemetry_gap_ms": 224,
+  "matched_ai_frames": 21,
+  "failed_ai": 0,
+  "events": {
+    "normal": 7,
+    "fog": 7,
+    "smoke": 2,
+    "fire": 1,
+    "both": 4
+  },
+  "ai_without_shadow": 0,
+  "failure_sizes": [
+    100
+  ],
+  "max_retried": 100,
+  "recovery_ms": null,
+  "max_completed": 46863,
+  "policy_scale_pairs": 0
+}

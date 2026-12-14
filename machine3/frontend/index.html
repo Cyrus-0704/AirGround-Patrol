@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c10">
+  <title>林巡 · 地面指挥中心</title>
+  <link rel="stylesheet" href="/machine3/frontend/style.css">
+  <link rel="stylesheet" href="/machine3/frontend/twin.css">
+  <link rel="stylesheet" href="/machine3/frontend/map3d.css">
+  <link rel="stylesheet" href="/machine3/frontend/vision.css">
+  <link rel="stylesheet" href="/assets/route-layers.css">
+  <script type="module" src="/machine3/frontend/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="identity">
+      <svg viewBox="0 0 44 44" aria-hidden="true"><path fill="#54efc6" d="M2 32 19 4l5 8-12 20Z"/><path fill="#c5fff0" d="m17 32 11-18 14 23H28l-3-5h7l-4-7-7 12H2l3-5Z"/></svg>
+      <div><strong>林巡</strong><span>地面指挥中心</span></div>
+    </div>
+    <nav aria-label="切换页面">
+      <button data-page="overview"><i data-icon="map"></i>巡检态势</button>
+      <button data-page="pilot"><i data-icon="pilot"></i>远程驾驶</button>
+      <button data-page="cluster"><i data-icon="cpu"></i>算力集群</button>
+      <button data-page="analysis"><i data-icon="chart"></i>实验分析</button>
+    </nav>
+    <div class="connections">
+      <span id="replay" hidden>离线回放</span>
+      <span class="lamp" id="flightLamp" title="1 号机 · 飞行端">飞行端</span>
+      <span class="lamp" id="computeLamp" title="2 号机 · 算力端">算力端</span>
+      <time id="clock"></time>
+      <button id="fullscreen" aria-label="切换全屏" title="切换全屏"><i data-icon="expand"></i></button>
+    </div>
+  </header>
+  <div id="offline" hidden></div>
+  <main id="overview">
+    <section class="panel fleet">
+      <div class="heading"><h2><i data-icon="drone"></i>巡检机队</h2><span id="fleetCount" class="tag"></span></div>
+      <div id="fleet"></div>
+      <div class="network">
+        <h3>通信监测 <span id="networkState"></span></h3>
+        <div class="metricline">视频下行 <b id="bandwidth">—</b></div>
+        <canvas class="spark" id="networkGraph" aria-label="视频下行码率"></canvas>
+        <div class="metricline" title="指挥页经 3 号机网关到 1 号机通信程序的往返时间">飞行端往返 P95 <b id="rtt">—</b></div>
+        <div class="metricline" title="接收画面的采集时间到解码显示时间，跨机需校时">画面延迟 P95 <b id="videoDelay">—</b></div>
+      </div>
+    </section>
+    <section class="panel situation">
+      <div class="mapspace">
+        <canvas id="map" aria-label="巡检态势图，滚轮缩放，拖动平移"></canvas>
+        <div class="mapHeader">
+          <div class="mapLabel"><i data-icon="layers"></i><select id="mission" aria-label="巡检任务">
+            <option value="forest">森林巡检</option><option value="power">电网巡检</option>
+            <option value="slide">泥石流灾后巡检</option></select><span>6 × 6 km</span>
+          </div>
+          <div class="weatherHost"></div>
+        </div>
+        <div class="mapTools">
+          <button id="zoomIn" title="放大" aria-label="放大">＋</button>
+          <button id="zoomOut" title="缩小" aria-label="缩小">−</button>
+          <button id="recenter" title="恢复全图" aria-label="恢复全图"><i data-icon="target"></i></button>
+        </div>
+        <div class="mapLegend">
+          <button id="routes" class="layerToggle" type="button" aria-label="航道显示范围"></button>
+          <span>预设航线</span><span>已飞航迹</span><span title="采集异常画面时的无人机位置">异常机位</span>
+        </div>
+      </div>
+      <div class="actionbar" id="mainControls"></div>
+    </section>
+    <section class="panel streams">
+      <div class="heading"><h2><i data-icon="video"></i>机载视频</h2><span id="videoCount" class="mono"></span></div>
+      <div id="streams"></div>
+    </section>
+    <section class="panel events">
+      <div class="heading">
+        <h2><i data-icon="events"></i>研判历史 <span id="eventCount" class="count"></span></h2>
+        <div class="tools">
+          <span class="lamp" id="modelStatus">模型待连接</span>
+          <select id="eventFilter" aria-label="事件筛选"><option value="all">全部记录</option><option value="danger">疑似异常</option><option value="open">待复核</option></select>
+        </div>
+      </div>
+      <div class="tablewrap" id="eventTable">
+        <table><thead><tr><th>采集时间</th><th>无人机 / 帧号</th><th>研判结果</th><th>视觉依据</th><th>推理耗时</th><th>复核状态</th><th>操作</th></tr></thead><tbody id="eventList"></tbody></table>
+        <div class="empty" id="noEvents">等待模型返回分析结果</div>
+      </div>
+    </section>
+  </main>
+  <main id="pilot" hidden>
+    <section class="panel cockpit">
+      <div class="heading pilotBar">
+        <h2><i data-icon="pilot"></i>机载视角</h2>
+        <div id="pilotIds" class="switches" aria-label="选择驾驶机位"></div>
+        <div class="tools">
+          <button id="instrumentsToggle" title="显示或隐藏飞行仪表" aria-pressed="true"><i data-icon="gauges"></i>HUD</button>
+          <button id="pilotCorridors" class="layerToggle" type="button" aria-label="小地图航道显示范围"></button>
+          <button id="insetToggle" title="显示或隐藏小地图" aria-pressed="true" aria-label="小地图"><i data-icon="map"></i></button>
+          <button id="focusToggle" title="切换沉浸驾驶" aria-pressed="false" aria-label="沉浸驾驶"><i data-icon="focus"></i></button>
+        </div>
+      </div>
+      <div class="screen">
+        <canvas id="ambient" width="120" height="68" aria-hidden="true"></canvas>
+        <canvas id="screen" aria-label="当前无人机传回的实时画面"></canvas>
+        <div id="screenState" class="empty"></div>
+        <div class="hud" id="hud" hidden>
+          <canvas id="instruments" aria-label="镜头航向带、机身姿态仪、地速和离地高度刻度"></canvas>
+          <div class="hudTop">
+            <div class="flightBadge">
+              <strong id="hudMode">—</strong>
+              <span id="flightClock"><i data-icon="timer"></i><b id="hudTime">—</b></span>
+            </div>
+            <div class="flightBadge">
+              <span id="hudBreeze" title="来风方向与风速"><i data-icon="wind"></i><b id="hudWind">—</b></span>
+              <span id="hudCell"><i id="cellGauge"></i><b id="hudBattery">—</b></span>
+            </div>
+          </div>
+          <div class="flightStrip">
+            <div class="homeArrow"><i id="hudBearing" data-icon="north"></i></div>
+            <div><small>距起点</small><b id="hudHome">—</b></div>
+            <div><small>升降速</small><b id="hudVertical">—</b></div>
+            <div><small>镜头俯角</small><b id="hudGimbal">—</b></div>
+            <div class="attitude"><small>俯仰 / 横滚</small><b id="hudTilt">—</b></div>
+          </div>
+          <div class="videoStrip" id="hudStream"></div>
+          <div id="hudCorridor" hidden title="横向到走廊边界的剩余距离及该点允许的离地高度"></div>
+        </div>
+        <div class="pip" id="inset"><canvas id="miniMap" aria-label="以当前无人机为中心的北向小地图"></canvas></div>
+        <div class="keyboardStatus" id="keyboardStatus" hidden><i data-icon="keyboard"></i><span data-keyboard></span></div>
+      </div>
+      <div class="actionbar" id="pilotControls"></div>
+    </section>
+    <aside class="panel flightInfo">
+      <div class="heading"><h2><i data-icon="drone"></i><span id="pilotName"></span></h2><span id="owner" class="tag"></span></div>
+      <div class="pilotWeather"><span id="pilotMission"></span><div class="weatherHost"></div></div>
+      <div id="pilotInfo" class="facts"></div>
+      <div class="scenePane">
+        <h3>场景演示</h3>
+        <div id="pilotScene" class="sceneControls"></div>
+      </div>
+      <details class="shortcuts" open>
+        <summary>驾驶快捷键</summary>
+        <div class="keys">
+        <span>前进 / 后退</span><div><kbd>W</kbd><kbd>S</kbd></div>
+        <span>向左 / 向右</span><div><kbd>A</kbd><kbd>D</kbd></div>
+        <span>左转 / 右转</span><div><kbd>Q</kbd><kbd>E</kbd></div>
+        <span>水平加速</span><div><kbd>Shift</kbd></div>
+        <span>上升 / 下降</span><div><kbd>空格</kbd><kbd>Ctrl</kbd></div>
+        <span>也可下降</span><div><kbd>C</kbd></div>
+        <span>云台方向</span><div><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+        <span>悬停 / 返航 / 巡航</span><div><kbd>H</kbd><kbd>R</kbd><kbd>P</kbd></div>
+        <span>切换无人机</span><div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></div>
+        </div>
+      </details>
+    </aside>
+  </main>
+  <main id="cluster" hidden>
+    <div class="kpis" id="kpis"></div>
+    <section class="panel simControls">
+      <div class="heading"><h2><i data-icon="sliders"></i>调度控制</h2></div>
+      <div class="simBody">
+        <label>运行模式<select id="mode"><option value="REAL">真实推理</option><option value="SHADOW">影子调度</option><option value="SIMULATION">集群仿真</option></select></label>
+        <label>调度策略<select id="scheduler"></select></label>
+        <label>仿真速度<select id="speed"></select></label>
+        <h3>载入虚拟任务</h3>
+        <div class="loads"><button data-load="10000">普通 · 1 万</button><button data-load="50000">高负载 · 5 万</button><button data-load="100000">任务洪峰 · 10 万</button></div>
+        <h3>故障注入 <small>选中机架范围</small></h3>
+        <div class="faults"><button data-fault="gpu">GPU</button><button data-fault="node">服务器</button><button data-fault="rack">机架</button><button data-fault="cluster">集群</button></div>
+        <div class="faults"><button data-sim="RESTORE">恢复设备</button><button data-sim="RESET">重置实验</button></div>
+      </div>
+    </section>
+    <section class="panel heat">
+      <div class="heading"><h2><i data-icon="grid"></i>虚拟集群 · 数字孪生</h2><span id="simTime"></span></div>
+      <div class="heatBody">
+        <div class="key"><span>空闲</span><span>运行</span><span>故障</span><small>点击机架查看 25 台服务器</small></div>
+        <div id="racks"></div>
+        <h3 id="detailLabel">机架详情</h3>
+        <div id="nodes"></div>
+      </div>
+    </section>
+    <section class="panel simMetrics">
+      <div class="heading"><h2><i data-icon="chart"></i>仿真实时指标</h2></div>
+      <div id="simCharts"></div>
+      <div id="simStats"></div>
+    </section>
+    <section class="panel journal">
+      <div class="heading"><h2><i data-icon="events"></i>调度日志</h2><button class="plain" data-page="analysis">查看实验对比 ↗</button></div>
+      <div id="simLog" class="empty">等待算力端上报状态</div>
+    </section>
+  </main>
+  <main id="analysis" hidden>
+    <div class="analysisHeading">
+      <h1>实验分析</h1>
+      <span class="muted" id="analysisStatus"></span>
+      <button id="exportMetrics"><i data-icon="save"></i>导出记录</button>
+      <button class="primary" data-sim="BENCHMARK"><i data-icon="compare"></i>运行四策略对比</button>
+    </div>
+    <div class="kpis" id="modelKpis"></div>
+    <div class="charts" id="metricCharts"></div>
+    <section class="panel">
+      <div class="heading"><h2>虚拟集群 · 调度算法对比</h2><select id="scale" aria-label="对比 GPU 规模"><option value="1000">1,000 GPU</option><option value="5000">5,000 GPU</option><option value="10000" selected>10,000 GPU</option><option value="0">全部规模</option></select></div>
+      <div id="benchmark"></div>
+    </section>
+    <h2 class="referenceHeading">历史基准实验 <span>下列数据取自上次离线评测</span></h2>
+    <section class="panel"><div class="heading"><h2>推理与仿真联合负载</h2><span id="delta"></span></div><div id="abc"></div></section>
+    <section class="panel"><div class="heading"><h2>森林烟火识别</h2><span id="accuracy"></span></div><div id="sample"></div></section>
+    <section class="panel"><div class="heading"><h2>机位留出测试</h2><span class="muted">未参与提示词调整的视角</span></div><div id="holdout"></div></section>
+    <section class="panel"><div class="heading"><h2>推理并发与合批</h2><span class="muted" id="runtime"></span></div><div id="batching"></div></section>
+  </main>
+  <dialog id="eventDetail">
+    <div class="heading"><h2>AI 研判详情</h2><button id="closeDetail" aria-label="关闭详情">✕</button></div>
+    <div id="detailContent"></div>
+    <div class="dialogButtons"><span id="reviewState"></span><button data-review="误报">标记误报</button><button class="primary" data-review="已确认">确认结果</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

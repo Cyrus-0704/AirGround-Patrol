@@ -1,0 +1,23 @@
+{
+  "elapsed_s": 124.166,
+  "expected_video": 5429,
+  "matched_video": 5429,
+  "expected_ai": 75,
+  "matched_ai": 75,
+  "tasks": [
+    "forest",
+    "power",
+    "slide"
+  ],
+  "events": {
+    "normal": 42,
+    "smoke": 2,
+    "fire": 3,
+    "both": 2,
+    "fog": 3,
+    "debris": 23
+  },
+  "completed": 100000,
+  "offline_gpus": 100,
+  "policies": 12
+}

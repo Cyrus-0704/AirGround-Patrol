@@ -1,0 +1,55 @@
+{
+  "version": {
+    "version": "0.35.0"
+  },
+  "model": "Qwen/Qwen3.5-0.8B",
+  "runs": [
+    {
+      "concurrency": 1,
+      "requests": 12,
+      "elapsed_s": 7.709,
+      "qps": 1.557,
+      "valid": 12,
+      "correct": 12,
+      "mean_ms": 600.73,
+      "p95_ms": 745.28,
+      "running_peak": 1.0,
+      "generated_tokens": 415.0,
+      "engine_iterations": 415.0,
+      "tokens_per_iteration": 1.0,
+      "batched": false
+    },
+    {
+      "concurrency": 2,
+      "requests": 12,
+      "elapsed_s": 4.722,
+      "qps": 2.541,
+      "valid": 12,
+      "correct": 12,
+      "mean_ms": 670.75,
+      "p95_ms": 848.07,
+      "running_peak": 2.0,
+      "generated_tokens": 428.0,
+      "engine_iterations": 247.0,
+      "tokens_per_iteration": 1.733,
+      "batched": true
+    },
+    {
+      "concurrency": 3,
+      "requests": 12,
+      "elapsed_s": 3.381,
+      "qps": 3.55,
+      "valid": 12,
+      "correct": 12,
+      "mean_ms": 706.74,
+      "p95_ms": 877.09,
+      "running_peak": 3.0,
+      "generated_tokens": 420.0,
+      "engine_iterations": 171.0,
+      "tokens_per_iteration": 2.456,
+      "batched": true
+    }
+  ],
+  "started": "20261213T181232485936Z",
+  "note": "Isolated endpoint, no speculative decoding. Running peak counted by the vLLM exporter. Generated tokens divided by engine iterations includes prefill."
+}

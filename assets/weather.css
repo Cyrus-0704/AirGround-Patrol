@@ -1,0 +1,19 @@
+.weatherHost{display:inline-flex;align-items:center}
+.weatherHost .sky-toggle,.sky-picker button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;border:1px solid #ffffff27;border-radius:11px;padding:0 12px;background:#282d36;color:#f7faff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.weatherHost .sky-toggle{background:#181c23df;color:white}
+.sky-toggle span{color:#d2dae3;font-size:12px;font-variant-numeric:tabular-nums}
+.sky-toggle svg,.sky-picker svg{width:17px;height:17px;flex:none}
+.sky-toggle svg{color:#7ff1d4}
+.sky-picker{position:fixed;inset:auto;margin:0;padding:18px;box-sizing:border-box;width:min(346px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:#181b22fa;color:#f5f7fb;border:1px solid #ffffff28;border-radius:22px;box-shadow:0 20px 60px #0008;text-align:left;font:14px/1.4 system-ui,"Microsoft YaHei UI",sans-serif}
+.sky-picker h3{color:white;margin:0 0 16px;font-size:17px;letter-spacing:.02em}
+.sky-options{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sky-options button{flex-direction:column;height:66px;padding:0;font-size:12px;border-color:transparent}
+.sky-options svg{width:21px;height:21px}
+.sky-options button[aria-pressed=true]{background:#1b433e;color:#7bf7d8;border-color:#59ebc5a6}
+.sky-picker label{display:block;margin:19px 0;font-weight:500;font-size:14px;color:#f5f7fb}
+.sky-picker output{float:right;color:#bbfbe6;font-variant-numeric:tabular-nums}
+.sky-picker input{display:block;margin:9px 0 0;width:100%;accent-color:#54efc6;cursor:pointer}
+.sky-picker footer{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.sky-picker button[type=submit]{background:#54efc6;color:#062c24}
+.weatherHost .sky-toggle:hover:not(:disabled),.sky-picker button:hover{filter:brightness(1.2)}
+.weatherHost .sky-toggle:disabled{opacity:.65;cursor:default}

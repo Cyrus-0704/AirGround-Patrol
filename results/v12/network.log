@@ -1,0 +1,4 @@
+PASS 3 private network stacks, two veth links, TCP H.264 payload and decoded JPEG
+PASS link2 {'offline_after_ms': 1014, 'restored_and_checked_ms': 1283}
+PASS link1 {'offline_after_ms': 2496, 'restored_and_checked_ms': 511}
+{"network_stacks": 3, "links": 2, "video_identical": true, "jpeg_matched": true, "model": "isolated HTTP contract fixture", "frames_received_during_compute_outage": 5, "link2": {"offline_after_ms": 1014, "restored_and_checked_ms": 1283}, "link1": {"offline_after_ms": 2496, "restored_and_checked_ms": 511}}

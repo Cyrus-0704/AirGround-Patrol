@@ -1,0 +1,15 @@
+{
+  "forest": {
+    "prompt": "Classify the aerial photo. Is there a plume of gray smoke? Are there any orange flames? Output only JSON with keys event and evidence. Allowed event values: normal, fog, smoke, fire, both, unknown. Evidence must be a short description of visible features in Chinese.",
+    "events": ["normal", "fog", "smoke", "fire", "both", "unknown"]
+  },
+  "power": {
+    "prompt": "What is the orientation of the main electricity pylon in the photo? Reply only in JSON with the visible evidence and choose an event: upright, tilted, not_visible.",
+    "events": ["upright", "tilted", "not_visible"]
+  },
+  "slide": {
+    "prompt": "Which scene matches the image? 1. green trees and grass, normal paved road. 2. A massive strip of brown soil and rocks cuts across the landscape. Reply in JSON. Use the event name normal or landslide. Include one sentence of visual evidence.",
+    "events": ["normal", "landslide", "unknown"],
+    "describe_first": true
+  }
+}
