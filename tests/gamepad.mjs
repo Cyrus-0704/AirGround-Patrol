@@ -196,7 +196,29 @@ coupled.step(.02,coupled.lastMove+1810)
 assert.equal(coupled.lease,null)
 coupled.control(move(5,1))
 assert.equal(coupled.state.mode,'HOVER')
-console.log('PASS local preview, no stale echo, hold, recovery and lease expiry')
+console.log('PASS local input, no stale echo, hold, recovery and lease expiry')
+
+// A full minute of local control without a single echoed motion packet.
+const originalClock=globalThis.performance
+let tick=100
+Object.defineProperty(globalThis,'performance',{value:{now:()=>tick},configurable:true})
+try {
+  coupled.control({cmd:'TAKE_CONTROL',lease:27,time:tick})
+  for(let n=1;n<=1200;n++){
+    tick+=50
+    if(n%10===0)coupled.confirmOwner('local',27)
+    coupled.control({...move(n,.1),time:tick},true)
+    coupled.step(.05,tick)
+    assert.equal(coupled.state.mode,'MANUAL')
+    assert.equal(coupled.lease,27)
+  }
+  coupled.confirmOwner('remote',28)
+  assert.equal(coupled.lease,null)
+  assert.equal(coupled.state.mode,'HOVER')
+} finally {
+  Object.defineProperty(globalThis,'performance',{value:originalClock,configurable:true})
+}
+console.log('PASS 60 seconds local with ownership updates only, then revocation')
 
 const orbit={angle:0,elevation:.28,radius:11}
 const pose={yaw:42,pan:27,gimbal:65}

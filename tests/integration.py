@@ -233,6 +233,18 @@ def exercise(recording):
             local.expect("CONTROL",cmd="RELEASE_CONTROL",lease=token)
             local.send(heartbeat)
         print("PASS both pilots >6s with clock offsets and a 750ms stall, stale/future rejection")
+        local.send(msg("TAKE_CONTROL",time=int(time.time()*1000)-4000))
+        token=local.expect("CONTROL",cmd="TAKE_CONTROL",owner="local")["lease"]
+        local.expect("STATUS",local_input=True)
+        for seq in range(1,15):
+            local.send(msg("LOCAL_INPUT",lease=token,seq=seq))
+            local.send(heartbeat)
+            time.sleep(.18)
+        local.send(msg("CAMERA_ROTATE",lease=token))
+        assert local.expect("CONTROL",id=1)["cmd"]=="CAMERA_ROTATE"
+        local.send(msg("RELEASE_CONTROL",lease=token))
+        local.expect("CONTROL",cmd="RELEASE_CONTROL",lease=token)
+        print("PASS independent local input without movement echo")
         ground.send(msg("TAKE_CONTROL"))
         order=local.expect("CONTROL",cmd="TAKE_CONTROL",owner="remote")
         lease=order["lease"]
@@ -326,10 +338,10 @@ def exercise(recording):
         resources.callback(view.close)
         view.expect("STATUS",replay=True)
         # The recording includes both sustained-control exercises before the first frame.
-        view.expect("AI_PROGRESS",timeout=25,stage="inferencing",manual=True,frame_id=15)
+        view.expect("AI_PROGRESS",timeout=30,stage="inferencing",manual=True,frame_id=15)
         view.expect("AI",event="smoke")
         view.expect("REPLAY_RESET",timeout=12)
-        view.expect("AI_PROGRESS",timeout=25,stage="completed",manual=True,frame_id=15)
+        view.expect("AI_PROGRESS",timeout=30,stage="completed",manual=True,frame_id=15)
         view.expect("AI",event="smoke")
     stop(playback)
     print("PASS filtered GOP, replay reset and second loop without other roles")

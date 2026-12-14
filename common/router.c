@@ -37,6 +37,7 @@ static void status(void) {
     json_object_object_add(j, "flight", json_object_new_boolean(flight_page));
     json_object_object_add(j, "compute", json_object_new_boolean(connected(AI_CTRL) && connected(AI_VIDEO)));
     json_object_object_add(j, "replay", json_object_new_boolean(replay));
+    json_object_object_add(j, "local_input", json_object_new_boolean(true));
     for (int i=0; i<3; ++i) {
         json_object_array_add(ids, json_object_new_string(names[owners[i].side]));
         json_object_array_add(leases, json_object_new_int(owners[i].lease));
@@ -120,7 +121,15 @@ static void control(Json *j, enum Side side) {
     }
     if (o->side && o->side != side) { notify_side(side,"请先让当前驾驶端释放控制权"); return; }
     if (o->side && number(j,"lease") != o->lease) return;
-    if (!strcmp(cmd,"MANUAL_MOVE")) {
+    if (!strcmp(cmd,"LOCAL_INPUT") && side==LOCAL) {
+        // Motion has already been applied at the flight console. This is only a
+        // lease heartbeat. It can never move an aircraft or claim an unowned one.
+        int64_t seq=wide(j,"seq");
+        if (o->side==LOCAL && seq>o->seq) {
+            o->seq=seq;
+            o->last=mono_ms();
+        }
+    } else if (!strcmp(cmd,"MANUAL_MOVE")) {
         int64_t seq = wide(j,"seq");
         int64_t now = mono_ms(), stamp = wide(j,"time");
         int64_t expected = now + o->clock_offset;

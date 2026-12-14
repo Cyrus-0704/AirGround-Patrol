@@ -150,7 +150,13 @@ export class Drone {
         verticalSpeed:0, horizontalSpeed:0, boost:false, thrust:0, waypoint:0, homeLeg:false})
   }
 
-  control(msg, preview=false) {
+  confirmOwner(owner,lease) {
+    if (this.lease==null) return
+    if (lease!==this.lease || !owner) this.stop()
+    else if(owner==='local') this.lastConfirmed=performance.now()
+  }
+
+  control(msg, local=false) {
     const s = this.state
     if (s.mode==='LANDED' && (msg.cmd==='TAKE_CONTROL'||msg.cmd==='AUTO_PATROL')) s.flightSeconds=0
     switch (msg.cmd) {
@@ -158,7 +164,6 @@ export class Drone {
         this.stop()
         this.lease = msg.lease
         this.seq = -1
-        this.appliedSeq = -1
         this.lastConfirmed = this.lastMove = performance.now()
         this.clockOffset = this.lastMove - msg.time
         s.mode = 'MANUAL'
@@ -168,18 +173,13 @@ export class Drone {
         const now=performance.now()
         if (now-this.lastConfirmed >= 1800) return
         if (Number.isFinite(this.clockOffset) && now-msg.time-this.clockOffset > 500) return
-        // A local stick sample is fresh even when the network echo is late.
-        // Only a matching confirmation can extend the lease or resume from a hold.
-        if (preview && (s.mode !== 'MANUAL' || now-this.lastConfirmed >= 1200)) return
-        if (!preview) {
-          this.seq = msg.seq
-          this.lastConfirmed = now
-        }
-        if (msg.seq <= this.appliedSeq) return
+        // Local samples use the latest matching STATUS, not per-frame network echoes.
+        if (local && now-this.lastConfirmed >= 1200) return
+        if (!local) this.lastConfirmed = now
+        this.seq = msg.seq
         if (s.mode === 'HOVER') s.mode = 'MANUAL'
         if (s.mode !== 'MANUAL') return
         this.lastMove = now
-        this.appliedSeq = msg.seq
         this.keys = new Set(Array.isArray(msg.keys)?msg.keys:[])
         this.pad=msg.pad || null
         if(this.pad?.takeoff===true && s.altitude<=1.35 && Math.hypot(s.x-this.home[0],s.z-this.home[1])<=corridor.pad)

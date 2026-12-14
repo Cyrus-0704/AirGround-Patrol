@@ -23,9 +23,15 @@ let socket, video, status = {}, frameRate = 0, messageTimer, retired=false
 const runId = crypto.randomUUID()
 const send = msg => {
   if (socket?.readyState === WebSocket.OPEN) {
+    if (msg.cmd==='MANUAL_MOVE' && status.owners?.[msg.id-1]==='local') {
+      const drone=drones[msg.id-1]
+      drone.control(msg,true)
+      // Older gateways still expect MANUAL_MOVE. Their echoes are not inputs.
+      if(status.local_input) {
+        msg={type:'CONTROL',cmd:'LOCAL_INPUT',id:msg.id,lease:msg.lease,seq:msg.seq}
+      }
+    }
     socket.send(JSON.stringify(msg))
-    if (msg.cmd==='MANUAL_MOVE' && status.owners?.[msg.id-1]==='local')
-      drones[msg.id-1].control(msg,true)
   }
   else notice('飞行端连接中，请稍后重试')
 }
@@ -205,7 +211,7 @@ function onCommand(msg) {
   if (msg.type==='STATUS') {
     status=msg
     for(const d of drones) {
-      if(d.lease!=null && d.lease!==status.leases?.[d.id-1]) d.stop()
+      d.confirmOwner(status.owners?.[d.id-1],status.leases?.[d.id-1])
     }
     controls.update(status)
     return
@@ -239,6 +245,7 @@ function onCommand(msg) {
   else if(msg.cmd==='KEYFRAME') streams.forEach(s=>s.force=true)
   else if(msg.cmd==='CAPTURE' && drone) streams[msg.id-1].capture=true
   else if(drone) {
+    if(msg.cmd==='MANUAL_MOVE' && msg.owner==='local') return
     drone.control(msg)
     if(msg.cmd==='CAMERA_ROTATE' && msg.owner==='local' && drone===selectedDrone()) {
       orbit.angle=0
