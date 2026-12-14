@@ -43,7 +43,9 @@ export function fieldTexture() {
 
 const vertex=`
   attribute vec4 seed;
-  uniform sampler2D relief, field;
+  uniform sampler2D relief, field, valley;
+  uniform vec4 valleyBox;
+  uniform bool slide;
   uniform vec2 wind, station, burn;
   uniform vec3 villages[4];
   uniform float clock, area, extent, mode;
@@ -62,6 +64,11 @@ const vertex=`
     float z=p.y-516.;
     float road=145.+68.*sin(z/152.)+25.*sin(z/58.)-16.*exp(-z*z/4356.);
     if(abs(p.x-road)<5.9) return;
+    vec2 localUV=(p-valleyBox.xy)/valleyBox.zw;
+    if(all(greaterThanEqual(localUV,vec2(0.))) && all(lessThanEqual(localUV,vec2(1.)))) {
+      vec4 site=texture2D(valley,localUV);
+      if(site.b>.2 || (slide && site.r>.24)) return;
+    }
     for (int i=0;i<4;i++) {
       if (length(p-villages[i].xy)<villages[i].z) return;
     }
@@ -138,6 +145,7 @@ export function meadow(scene,ground,atlas,relief) {
     geo.setAttribute('seed',new T.InstancedBufferAttribute(seeds,4))
     geo.instanceCount=count
     const uniforms={
+      valley:ground.valley,valleyBox:ground.valleyBox,slide:ground.slide,
       field:ground.field,wind:ground.wind,daylight:ground.daylight,clock:ground.clock,fire:ground.activeFire,
       burn:{value:new T.Vector2(...forestSite)},atlas:{value:atlas},relief:{value:relief},mode:{value:mode},
       area:{value:area},extent:{value:halfExtent},station:{value:new T.Vector2(...base)},

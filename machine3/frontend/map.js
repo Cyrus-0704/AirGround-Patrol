@@ -1,5 +1,5 @@
 import {height, world, halfExtent, towers, villages, riverX, riverWidth, lakes, routeTarget, targetLabel} from '/assets/terrain.js';
-import {routeLayers} from '/assets/route-layers.js';
+import {routeHint,routeLayers} from '/assets/route-layers.js';
 import {icon,notify} from './ui.js';
 
 export const colors = ['#54efc6', '#ffbd69', '#89c3ff'];
@@ -145,7 +145,10 @@ export function patrolMap(canvas, mini, select) {
       const corridor=model.corridor;
       space.classList.toggle('hasCorridor',!!corridor);
       space.style.setProperty('--lane',scope.mode==='selected'?colors[selected-1]:'#e4effb');
-      label.textContent=scope.mode==='none' ? (corridor?'已隐藏 · 限飞仍生效':'已隐藏航线') :
+      const active=planes.find(p=>p.id===selected);
+      if (active?.corridor?.free) label.textContent=routeHint(active);
+      else if (active?.corridor?.rejoining) label.textContent=routeHint(active)+' · 离地 '+Number(active.corridor.floor.toFixed(1))+'–'+active.corridor.ceiling+' m';
+      else label.textContent=scope.mode==='none' ? (corridor?'已隐藏 · 限飞仍生效':'已隐藏航线') :
         corridor ? '宽 '+corridor.halfWidth*2+' m · 离地 '+corridor.floor+'–'+corridor.ceiling+' m' : '预设航线';
       if (!spatial) { draw(canvas,false); return; }
       if (!mesh) { mount(); return; }
@@ -158,7 +161,7 @@ export function patrolMap(canvas, mini, select) {
         return;
       }
       north.firstChild.style.transform='rotate('+mapView.north+'deg)';
-      const note=(target ? '跟随 UAV-0'+target.id+(target.corridor?' · 横向余量 '+Math.round(target.corridor.margin)+' m':'')
+      const note=(target ? '跟随 UAV-0'+target.id+(target.corridor && !target.corridor.free?' · 横向余量 '+Math.round(target.corridor.margin)+' m':'')
         : pan?'拖动平移':'拖动旋转')+' · '+mapView.scale;
       if(hint.textContent!==note) hint.textContent=note;
     });
@@ -289,6 +292,10 @@ export function patrolMap(canvas, mini, select) {
       line(shore,'#78c7e4ac',1,[],true);
     }
     line(model.road,'#122324',Math.max(3,17 * factor));
+    if (model.songlinRoad?.length > 1) {
+      line(model.songlinRoad,'#122324',Math.max(2.3,13 * factor));
+      line(model.songlinRoad,'#d6c7a8cc',Math.max(1.1,7 * factor));
+    }
     line(model.road,'#d6c7a8cc',Math.max(1.5,9 * factor));
     line(towers,model.mission==='power'?'#ffd264':'#bcb28469',model.mission==='power'?2:1);
     if (model.mission==='power') towers.forEach(([tx,tz],i)=>{

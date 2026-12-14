@@ -149,14 +149,23 @@ low.control({cmd:'TAKE_CONTROL',lease:7})
 pad.axes=[0,-1,0,0]
 button(1)
 for (let n=0;n<150 && low.state.altitude>2;n++){
-  const prior=low.state.altitude
+  // Flying downhill can increase ground clearance during an actual descent.
+  const prior=low.state.y
   low.control({cmd:'MANUAL_MOVE',lease:7,seq:n,keys:[],pad:readSticks(pad)})
   low.lastMove=n*50
   low.step(.05,n*50)
-  assert(low.state.altitude<=prior)
+  assert(low.state.y<=prior && low.state.altitude>=1.1)
 }
 assert(low.state.altitude<=2)
-low.control({cmd:'RELEASE_CONTROL'})
+assert(Math.hypot(low.state.x-low.home[0],low.state.z-low.home[1])>42)
+pad.axes[1]=0
+for(let n=150;n<250;n++){
+  low.control({cmd:'MANUAL_MOVE',lease:7,seq:n,keys:[],pad:readSticks(pad)})
+  low.lastMove=n*50
+  low.step(.05,n*50)
+}
+assert.equal(low.state.mode,'LANDED')
+assert.equal(low.lease,null)
 for(let i=0;i<60;i++)low.step(.05,16000+50*i)
 assert.equal(low.state.mode,'LANDED')
 pad.axes=[0,0,0,0];button(1,0)
@@ -165,6 +174,14 @@ button(3)
 assert.equal(controller2.poll(pad,low.state,50,false),undefined)
 assert.equal(controller2.poll(pad,{...low.state,mode:'HOVER'},100,false),undefined)
 console.log('PASS B plus left stick during descent; no Y launch after touchdown or disconnect')
+const landingPoint=[low.state.x,low.state.z]
+low.control({cmd:'TAKE_CONTROL',lease:8})
+low.control({cmd:'MANUAL_MOVE',lease:8,seq:1,keys:[],pad:{takeoff:true}})
+assert(low.state.takingOff)
+low.step(.05,low.lastMove)
+assert.deepEqual([low.state.x,low.state.z],landingPoint)
+assert(low.state.altitude>1.1)
+console.log('PASS manual touchdown away from base and relaunch at the landing point')
 
 // Local motion can lead its echo. It never grants control or extends the timeout.
 const coupled=new Drone(3)

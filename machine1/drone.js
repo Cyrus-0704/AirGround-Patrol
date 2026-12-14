@@ -1,4 +1,4 @@
-import {base, height, waterLevel, world, halfExtent, routeTarget, patrolHeight} from '../assets/terrain.js'
+import {base, height, waterLevel, world, routeTarget, patrolHeight, onApron} from '../assets/terrain.js'
 import {sampleWind} from '../assets/weather.js'
 import {corridor,lowerBound,legs,nearest,homeward} from '../assets/corridor.js'
 
@@ -26,7 +26,7 @@ export class Drone {
     const [tx, tz] = route[0]
     this.state = {
       id, home:this.home, x, y: height(x, z) + 1.1, z, yaw: wrap(yawTo(tx - x, tz - z)),
-      flightSeconds:0, windSpeed:0, windDir:0, windX:0, windZ:0,
+      flightSeconds:0, landing:null, onGround:true, windSpeed:0, windDir:0, windX:0, windZ:0,
       speed: 0, mode: 'LANDED', altitude: 1.1, pitch: 0, roll: 0, yawRate:0, takingOff:false,
       battery: 100, gimbal: 35, pan: 0, waypoint: 0, homeLeg:false, boost: false,
       cameraPitch: -2, cameraRoll: 0, verticalSpeed: 0, horizontalSpeed: 0, thrust: 0
@@ -55,7 +55,7 @@ export class Drone {
     this.path=legs(next,this.home)
     const near=nearest(this.path,s.x,s.z)
     // The new route may be kilometres away. Join it on an explicit, fixed access leg.
-    const transfer=near.distance>corridor.halfWidth ? [s.x,s.z] : null
+    const transfer=(s.mode==='AUTO'||s.mode==='RETURN') && near.distance>corridor.halfWidth ? [s.x,s.z] : null
     if(transfer) this.path=legs(next,this.home,transfer)
     this.back=[]
     s.waypoint=transfer || near.index<0 ? 0 : (near.index+1)%next.length
@@ -109,7 +109,9 @@ export class Drone {
     c.margin=Math.max(0,corridor.halfWidth-p.distance)
     c.floor=lowerBound(s.x,s.z,this.home)
     c.ceiling=corridor.ceiling
-    c.warning=c.margin<1 ? '侧向限位' : c.margin<15 ? '接近侧界' :
+    c.free=s.mode!=='AUTO' && s.mode!=='RETURN'
+    c.rejoining=!c.free && s.mode!=='LANDED' && (s.altitude<c.floor-.001 || s.altitude>c.ceiling+.001)
+    c.warning=c.free||c.rejoining ? '' : c.margin<1 ? '侧向限位' : c.margin<15 ? '接近侧界' :
       s.altitude>=c.ceiling-.1 ? '高度上限' :
       c.floor===corridor.floor && s.altitude<=c.floor+.1 ? '高度下限' : ''
     return p
@@ -137,17 +139,24 @@ export class Drone {
     this.state.takingOff=false
     this.state.boost = false
     this.state.mode = 'HOVER'
+    this.endTransfer()
     // Only touchdown resets momentum. A mode change must not snap the airframe level.
     if (this.state.altitude <= idleHeight + .02 && this.state.speed < .35) this.land()
   }
 
   land() {
+    this.lease=null
+    this.keys.clear()
+    this.pad=null
     this.endTransfer()
     this.vx = this.vz = this.vy = this.turn = 0
     this.estimateX = this.estimateZ = 0
     Object.assign(this.state, {mode:'LANDED', pitch:0, roll:0, speed:0,yawRate:0,
+        landing:onApron(this.state.x,this.state.z) ? 'airport' : 'field',onGround:true,
+        altitude:idleHeight,y:surface(this.state.x,this.state.z)+idleHeight,takingOff:false,
         windSpeed:0, windDir:0, windX:0, windZ:0,
         verticalSpeed:0, horizontalSpeed:0, boost:false, thrust:0, waypoint:0, homeLeg:false})
+    this.bounds()
   }
 
   confirmOwner(owner,lease) {
@@ -166,6 +175,8 @@ export class Drone {
         this.seq = -1
         this.lastConfirmed = this.lastMove = performance.now()
         this.clockOffset = this.lastMove - msg.time
+        s.onGround=s.mode==='LANDED'
+        s.landing=null
         s.mode = 'MANUAL'
         break
       case 'MANUAL_MOVE': {
@@ -182,8 +193,10 @@ export class Drone {
         this.lastMove = now
         this.keys = new Set(Array.isArray(msg.keys)?msg.keys:[])
         this.pad=msg.pad || null
-        if(this.pad?.takeoff===true && s.altitude<=1.35 && Math.hypot(s.x-this.home[0],s.z-this.home[1])<=corridor.pad)
+        if(this.pad?.takeoff===true && s.altitude<=1.35) {
           s.takingOff=true
+          s.onGround=false
+        }
         break
       }
       case 'HOVER':
@@ -192,8 +205,18 @@ export class Drone {
         break
       case 'AUTO_PATROL':
       case 'RETURN_HOME':
+        if(msg.cmd==='RETURN_HOME' && s.mode==='LANDED') return
         this.stop()
+        if(msg.cmd==='RETURN_HOME' && s.mode==='LANDED') return
+        s.landing=null
+        s.onGround=false
         s.mode = msg.cmd === 'AUTO_PATROL' ? 'AUTO' : 'RETURN'
+        if(nearest(this.path,s.x,s.z).distance>corridor.halfWidth) {
+          s.corridor.transfer=[s.x,s.z]
+          this.path=legs(this.route,this.home,s.corridor.transfer)
+          s.waypoint=0
+        }
+        this.bounds()
         if (s.mode==='RETURN') this.planReturn()
         // Preserve the same next point that manual guidance was showing at handover.
         this.updateTarget()
@@ -225,7 +248,7 @@ export class Drone {
 
   advance(dt) {
     const s=this.state
-    let vx=0, vz=0, vy=0, turn=0
+    let vx=0, vz=0, vy=0, turn=0, descending=false
     s.boost=false
     if (s.mode==='MANUAL' && s.takingOff) {
       const remaining=launchAltitude-s.altitude
@@ -247,9 +270,9 @@ export class Drone {
       const speed=22*(brake ? 1-brake : 1+boost)/Math.max(1,Math.hypot(forward,right))
       const yaw=s.yaw*rad
       vy=12*((Number(this.keys.has('Space'))-Number(descend)) || analog(pad?.lift))
-      if(s.altitude<cruiseClearance && (forward||right)) {
-        if(vy>=0) vy=Math.max(vy,8)
-      } else {
+      descending=vy<0
+      if(vy>0) s.onGround=false
+      if (!s.onGround) {
         vx=(forward*Math.sin(yaw)+right*Math.cos(yaw))*speed
         vz=(-forward*Math.cos(yaw)+right*Math.sin(yaw))*speed
       }
@@ -270,7 +293,7 @@ export class Drone {
       const heading=wrap(yawTo(dx,dz)-s.yaw+180)-180
       turn=distance<3 ? 0 : clamp(heading*2,-65,65)
       // Slow before tight turns and flare on final approach.
-      const speed=landing||s.altitude<cruiseClearance?0:Math.min(23,Math.sqrt(6*distance),distance*.95)
+      const speed=landing||s.altitude<cruiseClearance||s.altitude>corridor.ceiling?0:Math.min(23,Math.sqrt(6*distance),distance*.95)
       vx=speed*dx/Math.max(.01,distance)
       vz=speed*dz/Math.max(.01,distance)
       const above=landing?s.altitude-idleHeight:0
@@ -281,6 +304,10 @@ export class Drone {
     s.yawRate=this.turn
     s.yaw=wrap(s.yaw+dt*this.turn)
     this.integrate(vx,vz,vy,dt)
+    if(descending && s.altitude<=idleHeight+.02) {
+      this.land()
+      return
+    }
     // Track the actual flight path in manual, coasting hover, patrol and return alike.
     this.updateTarget()
   }
@@ -288,19 +315,25 @@ export class Drone {
   integrate(targetX,targetZ,targetY,dt) {
     const s=this.state
     const lane=this.bounds(), c=s.corridor
-    // Brake only perpendicular to the boundary. The pilot can keep flying along it.
-    const outward=targetX*lane.nx+targetZ*lane.nz
-    const excess=Math.max(0,outward-Math.sqrt(8*Math.max(0,c.margin-1)))
-    targetX-=excess*lane.nx
-    targetZ-=excess*lane.nz
-    targetY=clamp(targetY,-Math.sqrt(7*Math.max(0,s.altitude-c.floor)),
-      Math.sqrt(7*Math.max(0,c.ceiling-s.altitude)))
+    // Free flight and a subsequent hover ignore the corridor, never the terrain.
+    // Rejoining from above or below must not teleport the aircraft vertically.
+    const floorAt=(x,z)=>c.free ? idleHeight :
+      s.altitude<c.floor ? s.altitude : lowerBound(x,z,this.home)
+    const ceiling=c.free ? Infinity : Math.max(s.altitude,c.ceiling)
+    if(!c.free) {
+      const outward=targetX*lane.nx+targetZ*lane.nz
+      const excess=Math.max(0,outward-Math.sqrt(8*Math.max(0,c.margin-1)))
+      targetX-=excess*lane.nx
+      targetZ-=excess*lane.nz
+    }
+    targetY=clamp(targetY,-Math.sqrt(7*Math.max(0,s.altitude-floorAt(s.x,s.z))),
+      Math.sqrt(7*Math.max(0,ceiling-s.altitude)))
     // Anticipate terrain-following limits before reaching a steep slope.
     if(Math.hypot(targetX,targetZ)>1) {
       const look=1.45, x=s.x+targetX*look,z=s.z+targetZ*look
       const y=surface(x,z)
-      const rise=y+lowerBound(x,z,this.home)-s.y
-      const fall=s.y-y-c.ceiling
+      const rise=y+floorAt(x,z)-s.y
+      const fall=s.y-y-ceiling
       const scale=Math.min(1,climbRate*look/Math.max(1,rise,fall))
       targetX*=scale
       targetZ*=scale
@@ -334,15 +367,12 @@ export class Drone {
     this.vz+=(-cos*f+sin*r-drag*airZ)*dt
     this.vy+=verticalAccel*dt
     const fromX=s.x,fromZ=s.z,fromY=s.y
-    const bound=halfExtent-16
-    s.x=clamp(s.x+this.vx*dt,-bound,bound)
-    s.z=clamp(s.z+this.vz*dt,-bound,bound)
-    if (Math.abs(s.x)>=bound) this.vx=0
-    if (Math.abs(s.z)>=bound) this.vz=0
+    s.x+=this.vx*dt
+    s.z+=this.vz*dt
     // A gust or residual momentum can still reach the wall. Project the position and
     // discard only the outward component of ground velocity.
     const p=nearest(this.path,s.x,s.z)
-    if (p.distance>corridor.halfWidth) {
+    if (!c.free && p.distance>corridor.halfWidth) {
       s.x=p.x+corridor.halfWidth*p.nx
       s.z=p.z+corridor.halfWidth*p.nz
       const escape=Math.max(0,this.vx*p.nx+this.vz*p.nz)
@@ -353,7 +383,7 @@ export class Drone {
     // when the hillside rises/falls faster than the aircraft can climb/descend.
     const feasible=(x,z)=>{
       const g=surface(x,z)
-      return g+lowerBound(x,z,this.home)<=fromY+climbRate*dt && g+c.ceiling>=fromY-climbRate*dt
+      return g+floorAt(x,z)<=fromY+climbRate*dt && g+ceiling>=fromY-climbRate*dt
     }
     if (!feasible(s.x,s.z)) {
       const dx=s.x-fromX,dz=s.z-fromZ
@@ -368,8 +398,8 @@ export class Drone {
       this.vx*=a
       this.vz*=a
     }
-    const ground=surface(s.x,s.z), floor=lowerBound(s.x,s.z,this.home)
-    s.altitude=clamp(s.y+this.vy*dt-ground,floor,c.ceiling)
+    const ground=surface(s.x,s.z), floor=floorAt(s.x,s.z)
+    s.altitude=clamp(s.y+this.vy*dt-ground,floor,ceiling)
     s.y=ground+s.altitude
     if(dt>0) this.vy=clamp((s.y-fromY)/dt,-climbRate,climbRate)
     this.bounds()
@@ -382,7 +412,6 @@ export class Drone {
     const stabilizer=1-Math.exp(-dt/.11)
     s.cameraPitch+=(-depression+.13*s.pitch-s.cameraPitch)*stabilizer
     s.cameraRoll+=(.1*s.roll-s.cameraRoll)*stabilizer
-    if(s.mode==='HOVER' && s.altitude<=idleHeight+.02 && s.speed<.35 &&
-        Math.hypot(s.x-this.home[0],s.z-this.home[1])<corridor.pad) this.land()
+    if(s.mode==='HOVER' && s.altitude<=idleHeight+.02 && s.speed<.35) this.land()
   }
 }

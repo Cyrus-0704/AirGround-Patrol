@@ -1,4 +1,5 @@
 import {$, text, num, unit} from './ui.js';
+import {routeHint} from '../../assets/route-layers.js';
 
 const rad = Math.PI/180;
 const wrap = angle => (angle % 360 + 360) % 360;
@@ -259,9 +260,11 @@ export function instruments() {
     const lane=p?.corridor;
     $('hudCorridor').hidden=!lane;
     if (lane) {
-      const tag=lane.warning || (lane.transfer ? '转场' : '走廊');
-      $('hudCorridor').classList.toggle('edge',!!lane.warning);
-      text('hudCorridor',tag+'  ·  横向余量 '+unit(Math.max(0,lane.margin),'m')+
+      const hint=routeHint(p);
+      const tag=hint || lane.warning || (lane.transfer ? '转场' : '走廊');
+      $('hudCorridor').title=hint || '横向到走廊边界的剩余距离及该点允许的离地高度';
+      $('hudCorridor').classList.toggle('edge',!hint && !!lane.warning);
+      text('hudCorridor',lane.free ? hint : tag+'  ·  横向余量 '+unit(Math.max(0,lane.margin),'m')+
         '  ·  离地 '+Number(lane.floor.toFixed(1))+'–'+lane.ceiling+' m');
     }
     schedule();

@@ -1,4 +1,13 @@
+import {onApron} from './terrain.js'
 // Display state is local to a console. This module has no command channel or flight lease.
+export function routeHint(plane) {
+  const lane=plane?.corridor
+  if(lane?.free && plane.mode==='LANDED') return plane.landing==='field' ? '原地着陆' : '机场停机坪'
+  if(lane?.free && plane.mode==='MANUAL' && onApron(plane.x,plane.z)) return '停机坪上方 · 下降着陆可回场'
+  if(lane?.free) return (plane.mode==='HOVER' ? '悬停' : '手动自由飞行')+' · 航道仅供参考'
+  return lane?.rejoining ? '正在回到航道高度' : ''
+}
+
 export class RouteSelection {
   constructor(ids) {
     this.ids=ids
@@ -33,7 +42,7 @@ export function routeLayers(buttons,colors,redraw=()=>{}) {
   panel.popover='auto'
   panel.setAttribute('aria-label','选择可见航道')
   panel.innerHTML='<header><strong>航道显示</strong><button type="button" aria-label="关闭航道设置">完成</button></header>'+
-    '<div class="layerModes"></div><div class="layerRows"></div><p>勾选可同时查看多条航道。隐藏不解除限飞，也不切换驾驶权。</p>'
+    '<div class="layerModes"></div><div class="layerRows"></div><p>可同时勾选多条航道。显示或隐藏航道不改变飞行模式和驾驶权。</p>'
   document.body.append(panel)
   panel.querySelector('header button').onclick=()=>panel.hidePopover()
   const modes={selected:'跟随选中',custom:'自选',all:'全部',none:'隐藏'}
@@ -86,7 +95,7 @@ export function routeLayers(buttons,colors,redraw=()=>{}) {
     for(const button of anchors){
       button.dataset.mode=scope.mode
       button.textContent='航道 · '+text
-      button.title='航道显示 · '+modes[scope.mode]+(enabled.length?' · '+enabled.map(id=>'UAV-'+pad(id)).join('、'):' · 限飞仍生效')
+      button.title='航道显示 · '+modes[scope.mode]+(enabled.length?' · '+enabled.map(id=>'UAV-'+pad(id)).join('、'):'')
     }
     for(const [key,b] of menu)b.setAttribute('aria-pressed',String(key===scope.mode))
     for(const {id,box,badge} of rows){

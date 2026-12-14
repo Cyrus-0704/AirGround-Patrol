@@ -1,6 +1,6 @@
 import * as T from '/assets/three.module.js'
 import {mergeGeometries} from '/assets/BufferGeometryUtils.js'
-import {base, height, towers} from '/assets/terrain.js'
+import {base, apronSize, height, towers} from '/assets/terrain.js'
 import {surface} from './landscape.js'
 
 // Static components are combined by material. Dimensions and all offsets use metres.
@@ -107,7 +107,7 @@ export function baseDetails(scene) {
   const {box,post,add}=shop
   const slab=surface('asphalt_02.jpg')
   slab.repeat.set(7,4)
-  const apron=new T.Mesh(new T.BoxGeometry(47,.16,26),
+  const apron=new T.Mesh(new T.BoxGeometry(apronSize[0],.16,apronSize[1]),
     new T.MeshStandardMaterial({color:0xadbdc3,map:slab,roughness:.9}))
   apron.position.set(cx,20.02,cz)
   apron.receiveShadow=true

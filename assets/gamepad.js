@@ -49,7 +49,7 @@ export class XboxPilot {
       if(!identity)return
     } else if(gap>350) this.reset(true) // Keep the same device, require neutral before further input.
     this.last=now
-    const parked=state.mode==='LANDED' || state.altitude<1.35 && !state.takingOff
+    const parked=state.mode==='LANDED' || state.onGround && !state.takingOff
     const inner=pad.axes[0]>=.62 && pad.axes[2]<=-.62
     const axes=readSticks(pad)
     const x=down(pad,2),y=down(pad,3),r3=down(pad,11)

@@ -1,6 +1,6 @@
 import * as T from '/assets/three.module.js'
 import {GLTFLoader} from '/assets/GLTFLoader.js'
-import {height, roadX, towers, villages, slidePath, base,riverX,riverWidth,lakes,waterLevel} from '/assets/terrain.js'
+import {height, roadX, towers, villages, slideZ, debrisDepth, laneX, base,riverX,riverWidth,lakes,waterLevel} from '/assets/terrain.js'
 import {surface} from './landscape.js'
 
 const loader = new GLTFLoader()
@@ -60,9 +60,10 @@ function settlements(scene,random) {
   for(const village of villages) {
     const {x,z,r,level}=village
     const lanes=[]
+    const road=x<0 ? laneX : roadX
     for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++) {
       const px=x+i*20+random()*3, pz=z+j*19+random()*3
-      if (Math.hypot(i*20,j*19)>r-9 || Math.abs(px-roadX(pz))<15) continue
+      if (Math.hypot(i*20,j*19)>r-9 || Math.abs(px-road(pz))<12) continue
       if (i===0 || j===0 || random()>.84) {
         dummy.position.set(px,level+.22,pz)
         dummy.rotation.set(0,(random()-.5)*.09,0)
@@ -82,6 +83,8 @@ function settlements(scene,random) {
       dummy.updateMatrix()
       blocks.push(dummy.matrix.clone())
     }
+    // The mountain village sits directly on its own road on the west bank.
+    if(road===laneX) continue
     // A footpath from the village to the main road.
     const start=Math.min(x,roadX(z)), end=Math.max(x,roadX(z))
     for(let px=start;px<=end;px+=3) {
@@ -269,79 +272,35 @@ function landslide(scene,random) {
   const group=new T.Group()
   group.visible=false
   scene.add(group)
-  const path=new T.CatmullRomCurve3(slidePath.map(([x,z])=>v(x,0,z)))
-  const coords=[],uv=[],index=[],rocks=[],tints=[]
-  const dummy=new T.Object3D()
-  for(let i=0;i<=180;i++) {
-    const t=i/180, center=path.getPoint(t), direction=path.getTangent(t)
-    const r=(10+17*t+32*t**7)*(1+.1*Math.sin(i*.36)+.09*Math.sin(i*.143)+.05*random())
-    for(let j=0;j<=10;j++) {
-      const side=(j/5-1)*r
-      const x=center.x+direction.z*side,z=center.z-direction.x*side
-      const cross=1-Math.abs(j/5-1)
-      const y=height(x,z)-.22+Math.sqrt(cross)*(.95+3.8*t**3+random()*.62)
-      coords.push(x,y,z)
-      uv.push(side*.081,t*47)
-      if(i && j) {
-        const a=i*11+j
-        index.push(a-12,a-11,a,a,a-1,a-12)
-      }
-    }
-    for(let k=0;k<6;k++) {
-      const side=(random()*2-1)*r*1.06
-      const x=center.x+direction.z*side,z=center.z-direction.x*side
-      dummy.position.set(x,height(x,z)+Math.sqrt(Math.max(0,1-Math.abs(side)/r))*(1+3.8*t**3),z)
-      dummy.rotation.set(random(),random()*tau,random())
-      const size=.17+random()**4*(2.2+t)
-      dummy.scale.set(size*1.4,size*.77,size)
-      dummy.updateMatrix()
-      rocks.push(dummy.matrix.clone())
-      tints.push(new T.Color().setScalar(.56+random()*.8))
+  // Small scoured stones upstream, mixed blocks, lateral levees and logs at the toe.
+  const matrix=new T.Object3D(), stones=[], tints=[], logs=[]
+  for(let i=0;i<6800;i++){
+    const x=-1600+random()*660
+    const spread=44+T.MathUtils.smoothstep(x,-1230,-1020)*60
+    const z=slideZ(x)+(random()*2-1)*spread
+    const inside=debrisDepth(x,z)
+    if(inside<.2) continue
+    const fan=T.MathUtils.smoothstep(x,-1220,-1000)
+    const edge=1-T.MathUtils.smoothstep(inside,2,12)
+    if(random()>.43+edge*.38+fan*.18) continue
+    const y=bankFloor(x,z)
+    const size=.16+random()**3*(1.17+edge*.7+fan*1.16)
+    matrix.position.set(x,y+.16*size,z)
+    matrix.scale.set(size*(.93+.55*random()),size*(.41+.39*random()),size*.87)
+    matrix.rotation.set((random()-.5)*.66,random()*tau,(random()-.5)*.72)
+    matrix.updateMatrix()
+    stones.push(matrix.matrix.clone())
+    tints.push(new T.Color(random()<.42 ? 0xb2b0a9 : 0xd5c6b2).multiplyScalar(.71+random()*.83))
+    if(random()<.053 && inside>3) {
+      const dx=4+random()*9,dz=(slideZ(x+dx)-slideZ(x))*.7+random()*9-4.5
+      logs.push(between(v(x,y+.21,z),v(x+dx,bankFloor(x+dx,z+dz)+.26,z+dz),.15+.19*random()))
     }
   }
-  const geom=new T.BufferGeometry()
-  geom.setAttribute('position',new T.Float32BufferAttribute(coords,3))
-  geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geom.setIndex(index)
-  geom.computeVertexNormals()
-  group.add(new T.Mesh(geom,new T.MeshLambertMaterial({map:surface('rock_face_03.jpg'),color:0xbb9071,side:T.DoubleSide})))
-  const rock=surface('rock_face_03.jpg')
-  group.add(instances(new T.DodecahedronGeometry(1,1),new T.MeshLambertMaterial({color:0xc6b5a0,map:rock}),rocks,tints))
-  const fallen=[]
-  for (let i=0;i<64;i++) {
-    const t=random()*.98
-    const p=path.getPoint(t), d=path.getTangent(t)
-    const r=(i%2?1:-1)*(8+14*t+16*t**7)
-    const a=v(p.x+d.z*r,0,p.z-d.x*r)
-    const b=a.clone().addScaledVector(d,6+random()*9)
-    a.y=height(a.x,a.z)+1
-    b.y=height(b.x,b.z)+2
-    fallen.push(between(a,b,.16+random()*.28))
-  }
-  // Material washed out of the gully deposits at the stream, downhill of the village.
-  const waterline=riverX(194)+riverWidth(194)
-  for(let i=0;i<26;i++){
-    const z=182+random()*60
-    const a=v(riverX(z)+riverWidth(z)-random()*24,.65,z)
-    fallen.push(between(a,a.clone().add(v(random()*6-3,.08,4+random()*6)),.22))
-  }
-  group.add(instances(new T.CylinderGeometry(.47,1,1,7),new T.MeshLambertMaterial({color:0x4c3522}),fallen))
-  const flood=meshPool(waterline,rock)
-  group.add(flood)
+  const stone=new T.DodecahedronGeometry(1,0)
+  const grain=surface('rock_face_03.jpg')
+  group.add(instances(stone,new T.MeshLambertMaterial({map:grain,color:0xffffff}),stones,tints))
+  group.add(instances(new T.CylinderGeometry(.52,1,1,6),new T.MeshLambertMaterial({color:0x4b372b}),logs))
   return group
-}
-
-function meshPool(waterline,rock) {
-  const geom=new T.PlaneGeometry(1,1,34,14).rotateX(-Math.PI/2)
-  const pts=geom.attributes.position
-  for(let i=0;i<pts.count;i++){
-    const u=pts.getX(i)+.5, side=pts.getZ(i)*2
-    const x=waterline-8+(46-waterline)*u
-    const z=191+32*u+Math.sin(u*7)*4+side*(5+16*u+3*Math.sin(u*13))
-    pts.setXYZ(i,x,Math.max(.55,height(x,z)+1.05)-side*side*.97,z)
-  }
-  geom.computeVertexNormals()
-  return new T.Mesh(geom,new T.MeshLambertMaterial({map:rock,color:0x917c63,side:T.DoubleSide}))
 }
 
 // Sample the exact rendered 10 m triangles, including the shallow shelf.

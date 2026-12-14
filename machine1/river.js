@@ -61,13 +61,13 @@ const vertex=`
     gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`
 
-const fragment=`
-  uniform float clock,density,daylight,rain,overcast;
-  uniform vec2 wind,offset;
-  uniform vec3 air;
-  uniform sampler2D pebble,mirrorMap,field,skyMap;
+const fragment=skyShader=>`
+  ${skyShader}
+  uniform float daylight;
+  uniform vec2 wind;
+  uniform sampler2D pebble,mirrorMap;
   uniform mat4 mirrorProjection;
-  uniform bool highQuality,mud,loaded;
+  uniform bool highQuality;
   varying vec3 pos;
   varying vec4 flow;
   void main(){
@@ -89,22 +89,16 @@ const fragment=`
     vec3 shallow=mix(bed*vec3(.80,.89,.61),vec3(.061,.226,.178),smoothstep(0.,8.,bank));
     vec3 water=mix(shallow,deep,deepness);
     vec3 ray=reflect(-v,normal);
-    vec2 skyUV=vec2(fract(atan(ray.z,ray.x)*.159155+.37),asin(clamp(ray.y,0.,1.))*.31831+.5);
-    vec3 sky=loaded ? vec3(1.)-exp(-texture2D(skyMap,skyUV).rgb*1.32) : vec3(.24,.48,.66);
-    sky=mix(sky,air,.21+.45*overcast);
+    vec3 sky=skyColor(ray);
     vec3 reflection=mix(vec3(.027,.080,.051),sky,smoothstep(1.,36.,bank+wave*8.));
     if(highQuality) {
       vec4 reprojection=mirrorProjection*vec4(pos,1.);
       vec2 st=reprojection.xy/reprojection.w*.5+.5+normal.xz*.14;
       float margin=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
-      if(reprojection.w>0. && margin>0.) reflection=mix(reflection,texture2D(mirrorMap,st).rgb,smoothstep(0.,.075,margin));
-    }
-    if(mud) {
-      float down=pos.z-188.;
-      float width=10.+.24*max(down,0.);
-      float wash=smoothstep(-40.,0.,down)*(1.-smoothstep(170.,585.,down));
-      float plume=wash*(1.-smoothstep(0.,width,abs(bank-10.-down*.12+16.*(wave-.5))));
-      water=mix(water,vec3(.205,.114,.052)*(.65+.46*wave),clamp(plume*1.55,0.,1.));
+      if(reprojection.w>0. && margin>0.) {
+        vec4 land=texture2D(mirrorMap,st);
+        reflection=mix(reflection,land.rgb+(1.-land.a)*reflection,smoothstep(0.,.075,margin));
+      }
     }
     water=mix(water*daylight,reflection,.125+.75*edge);
     float sun=max(0.,dot(ray,normalize(vec3(-.62,.92,-.41))));
@@ -117,23 +111,22 @@ const fragment=`
     #include <colorspace_fragment>
   }`
 
-export function river(scene,pebble,skyUniforms) {
+export function river(scene,pebble,dome,skyShader) {
   const target=new T.WebGLRenderTarget(512,256,{depthBuffer:true})
   const mirror=new T.PerspectiveCamera()
   const toward=new T.Vector3()
   const plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4()
   const uniforms={
-    ...skyUniforms,pebble:{value:pebble},mirrorMap:{value:target.texture},
-    mirrorProjection:{value:new T.Matrix4()},mud:{value:false},highQuality:{value:false}
+    ...dome.material.uniforms,pebble:{value:pebble},mirrorMap:{value:target.texture},
+    mirrorProjection:{value:new T.Matrix4()},highQuality:{value:false}
   }
-  const surface=new T.Mesh(riverbed(),new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms}))
+  const surface=new T.Mesh(riverbed(),new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment(skyShader),uniforms}))
   scene.add(surface)
   let next=0
   function reflect(renderer,camera,now) {
     const p=camera.position
     camera.getWorldDirection(toward)
-    // Reuse the HDR sky on airborne cameras. Only the primary view looking at
-    // nearby water needs a periodically refreshed planar reflection.
+    // Only land and nearby geometry are cached. The sky is sampled on every frame.
     const close=waterDistance(p.x,p.z)<120
       || waterDistance(p.x+toward.x*220,p.z+toward.z*220)<150
       || waterDistance(p.x+toward.x*460,p.z+toward.z*460)<165
@@ -162,12 +155,18 @@ export function river(scene,pebble,skyUniforms) {
     m[10]=clip.z+1
     m[14]=clip.w
     const saved=renderer.getRenderTarget()
-    surface.visible=false
+    const background=scene.background, alpha=renderer.getClearAlpha(), showSky=dome.visible
+    surface.visible=dome.visible=false
     try {
+      scene.background=null
+      renderer.setClearAlpha(0)
       renderer.setRenderTarget(target)
       renderer.render(scene,mirror)
     } finally {
       renderer.setRenderTarget(saved)
+      renderer.setClearAlpha(alpha)
+      scene.background=background
+      dome.visible=showSky
       surface.visible=true
     }
   }

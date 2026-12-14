@@ -1,6 +1,6 @@
 import * as T from '/assets/three.module.js'
 import {HDRLoader} from '/assets/HDRLoader.js'
-import {base, height, waterDistance, roadX, towerX, villages, halfExtent, slidePath, towers, forestSite} from '/assets/terrain.js'
+import {base, height, waterDistance, roadX, towerX, villages, halfExtent, debrisDepth, slideZ, slideArea, laneX, towers, forestSite} from '/assets/terrain.js'
 import {river} from './river.js'
 import {fieldTexture, meadow} from './meadow.js'
 
@@ -12,6 +12,27 @@ export function surface(file, repeat = true) {
   if (repeat) tex.wrapS = tex.wrapT = T.RepeatWrapping
   return tex
 }
+
+// Both the sky dome and the water evaluate the same moving cloud field.
+const skyShader=`
+uniform sampler2D skyMap,field;
+uniform float overcast,rain,clock,density;
+uniform vec2 offset;
+uniform vec3 air;
+uniform bool loaded;
+vec3 skyColor(vec3 d) {
+  vec2 uv=vec2(fract(atan(d.z,d.x)*0.159155+.37),asin(clamp(d.y,0.,1.))*.31831+.5);
+  vec3 light=texture2D(skyMap,uv).rgb;
+  vec2 drift=(offset+vec2(.32,-.22)*clock)*.00034;
+  vec2 skyPlane=d.xz*.23/max(.09,d.y+.05)-drift;
+  float cloud=texture2D(field,skyPlane).r*.75+texture2D(field,skyPlane*2.86+drift*.3).r*.25;
+  float veil=smoothstep(.82-overcast*.83,1.1-overcast*.91,cloud);
+  vec3 cloudLight=mix(vec3(.97,.985,1.),vec3(.24,.31,.39),clamp(rain*.63+overcast*.35+cloud*.22,0.,1.));
+  vec3 zenith=loaded?vec3(1.)-exp(-light*1.54):vec3(.12,.38,.65);
+  zenith=mix(zenith,cloudLight,veil);
+  float haze=clamp(.13+density*114.,.15,.65);
+  return mix(air,zenith,smoothstep(-.022,haze,d.y)*(1.-rain*.3));
+}`
 
 function sky(scene,atmosphere) {
   const shader = new T.ShaderMaterial({
@@ -25,26 +46,10 @@ function sky(scene,atmosphere) {
         gl_Position=clip.xyww;
       }`,
     fragmentShader:`
-      uniform sampler2D skyMap,field;
-      uniform float overcast,rain,clock,density;
-      uniform vec2 offset;
-      uniform vec3 air;
-      uniform bool loaded;
+      ${skyShader}
       varying vec3 ray;
       void main() {
-        vec3 d=normalize(ray);
-        vec2 uv=vec2(fract(atan(d.z,d.x)*0.159155+.37),asin(max(0.,d.y))*.31831+.5);
-        vec3 light=texture2D(skyMap,uv).rgb;
-        vec2 drift=(offset+vec2(.32,-.22)*clock)*.00034;
-        vec2 skyPlane=d.xz*.23/max(.09,d.y+.05)-drift;
-        float cloud=texture2D(field,skyPlane).r*.75+texture2D(field,skyPlane*2.86+drift*.3).r*.25;
-        float veil=smoothstep(.82-overcast*.83,1.1-overcast*.91,cloud);
-        vec3 cloudLight=mix(vec3(.97,.985,1.),vec3(.24,.31,.39),clamp(rain*.63+overcast*.35+cloud*.22,0.,1.));
-        vec3 zenith=loaded?vec3(1.)-exp(-light*1.54):vec3(.12,.38,.65);
-        zenith=mix(zenith,cloudLight,veil);
-        float haze=clamp(.13+density*114.,.15,.65);
-        vec3 col=mix(air,zenith,smoothstep(-.022,haze,d.y)*(1.-rain*.3));
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(skyColor(normalize(ray)),1.);
         #include <colorspace_fragment>
       }`
   })
@@ -59,7 +64,36 @@ function sky(scene,atmosphere) {
   dome.frustumCulled=false
   dome.renderOrder=10
   scene.add(dome)
-  return shader.uniforms
+  return dome
+}
+
+// One mask drapes on the terrain itself, including across changes of mesh resolution.
+function valleyMask() {
+  const [left,top,w,h]=slideArea
+  const pixels=new Uint8Array(w*h*4)
+  for(let j=0;j<h;j++){
+    const z=top+j+.5,road=laneX(z)
+    for(let i=0;i<w;i++) {
+      const x=left+i+.5, k=(j*w+i)*4
+      const deposit=debrisDepth(x,z)
+      pixels[k]=255*T.MathUtils.smoothstep(deposit,-2,3)
+      if(deposit>-2) {
+        const s=z-slideZ(x)
+        const fan=T.MathUtils.smoothstep(x,-1210,-990)
+        const groove=Math.min(Math.abs(s-4*Math.sin(x*.09)),
+          Math.abs(s+fan*(35+6*Math.cos(x*.08))),Math.abs(s-fan*29-5*Math.cos(x*.06)))
+        pixels[k+1]=255*(1-T.MathUtils.smoothstep(groove,2,8+fan*4))
+        pixels[k+3]=255*fan
+      }
+      if(z>=1010 && z<=1810) pixels[k+2]=255*(1-T.MathUtils.smoothstep(Math.abs(x-road),3,4.5))
+    }
+  }
+  const map=new T.DataTexture(pixels,w,h)
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
 }
 
 // A 6 km patrol area surrounded by distant ridges. Each terrain patch is culled independently.
@@ -71,6 +105,7 @@ function terrain(scene,shadowMap,atmosphere) {
     rock:{value:surface('rock_face_03.jpg')},
     asphalt:{value:surface('asphalt_02.jpg')},
     shade:{value:shadowMap},
+    valley:{value:valleyMask()},valleyBox:{value:new T.Vector4(...slideArea)},slide:{value:false},
     activeFire:{value:false},heat:{value:0},fireSite:{value:new T.Vector2(...forestSite)},
     stream:{value:false}
   }
@@ -85,7 +120,9 @@ function terrain(scene,shadowMap,atmosphere) {
         gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
       }`,
     fragmentShader:`
-      uniform sampler2D meadow,needles,rock,asphalt,shade,field;
+      uniform sampler2D meadow,needles,rock,asphalt,shade,field,valley;
+      uniform vec4 valleyBox;
+      uniform bool slide;
       uniform vec3 air;
       uniform float density,heat,daylight,clock,rain,overcast;
       uniform vec2 offset;
@@ -134,6 +171,21 @@ function terrain(scene,shadowMap,atmosphere) {
           mark+=float(fract(p.y/8.)<.45)*(1.-smoothstep(.05,.12,road));
           path=mix(path,vec3(.68,.68,.59),.75*mark);
           ground=mix(ground,path,1.-smoothstep(3.51,3.64,road));
+        }
+        vec2 localUV=(p-valleyBox.xy)/valleyBox.zw;
+        if(all(greaterThanEqual(localUV,vec2(0.))) && all(lessThanEqual(localUV,vec2(1.)))) {
+          vec4 site=texture2D(valley,localUV);
+          ground=mix(ground,texture2D(asphalt,p/5.).rgb*1.16+.069,site.b);
+          if(slide && site.r>0.) {
+            vec3 rubble=texture2D(rock,p/10.+.08*bunches.rg).rgb;
+            vec3 clay=mix(vec3(.23,.183,.125),vec3(.369,.311,.225),site.a);
+            vec3 debris=mix(clay*(.38+grit.r*1.9),rubble*.86,.30+.32*tufts.r);
+            float wetChannel=clamp(site.g*(.86+.47*tufts.g)+.14*variation,0.,1.);
+            debris=mix(debris,vec3(.041,.036,.032)+grit*.22,wetChannel*.78);
+            debris*=.74+.53*texture2D(field,p/67.+warp*.21).r;
+            ground=mix(ground,debris,site.r);
+            coverage*=1.-site.r;
+          }
         }
         float sun=max(0.,dot(normalize(n),normalize(vec3(-.62,.92,-.41))));
         float cloud=.9+.16*biomes.r;
@@ -332,18 +384,6 @@ export function canopyMaterial(atmosphere) {
   })
 }
 
-function inChannel(x,z) {
-  if (x<0 || x>1040 || z<130 || z>760) return false
-  for(let k=1;k<slidePath.length;k++) {
-    const [ax,az]=slidePath[k-1], [bx,bz]=slidePath[k]
-    const dx=bx-ax, dz=bz-az
-    const t=T.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1)
-    const q=(k-1+t)/(slidePath.length-1)
-    if (Math.hypot(x-ax-dx*t,z-az-dz*t)<10+17*q+28*q**7) return true
-  }
-  return false
-}
-
 function trees(scene,random,atmosphere) {
   const map=document.createElement('canvas')
   map.width=map.height=4096
@@ -358,6 +398,7 @@ function trees(scene,random,atmosphere) {
       const x=x0+random()*300,z=z0+random()*300
       const patchiness=Math.sin(x/76)*Math.cos(z/92)+.44*Math.sin(x/41+z/30)
       if (patchiness+random()*1.25<.26 || waterDistance(x,z)<7 ||
+          (z>=1010 && z<=1810 && Math.abs(x-laneX(z))<6) ||
           Math.abs(x-roadX(z))<7 || Math.abs(x-towerX(z))<22 ||
           Math.hypot(x-base[0],z-base[1])<47 ||
           villages.some(v=>Math.hypot(v.x-x,v.z-z)<v.r)) continue
@@ -369,7 +410,7 @@ function trees(scene,random,atmosphere) {
       const verdure=random()
       stand.push(x,y-.38,z,species===3?h*.7:h)
       kinds.push(species)
-      channel.push(inChannel(x,z)?1:0)
+      channel.push(debrisDepth(x,z)>-2?1:0)
       colors.push(.59+verdure*.48,.88+verdure*.59,1.02+random()*.57)
       ctx.drawImage(stamp,x-h*.31,z-h*.35,h*1.13,h*.98)
     }
@@ -410,10 +451,10 @@ export function landscape(scene,random) {
     field:{value:fieldTexture()},clock:{value:0},wind:{value:new T.Vector2()},offset:{value:new T.Vector2()},
     rain:{value:0},overcast:{value:0},daylight:{value:1}
   }
-  const skyUniforms=sky(scene,atmosphere)
+  const dome=sky(scene,atmosphere)
   const {shadowMap,cells,material}=trees(scene,random,atmosphere)
   const {uniforms:ground,relief,visibility}=terrain(scene,shadowMap,atmosphere)
-  const water=river(scene,ground.rock.value,skyUniforms)
+  const water=river(scene,ground.rock.value,dome,skyShader)
   const showGrass=meadow(scene,ground,surface('grass.png',false),relief)
   return {
     update(time,weather={}) {
@@ -430,7 +471,7 @@ export function landscape(scene,random) {
     },
     reflect:water.reflect,
     conditions(slide,fire,time) {
-      water.uniforms.mud.value=material.uniforms.slide.value=slide
+      ground.slide.value=material.uniforms.slide.value=slide
       material.uniforms.fire.value=ground.activeFire.value=fire
       material.uniforms.heat.value=ground.heat.value=.94+.12*Math.sin(11*time)+.19*Math.sin(17*time)
     },

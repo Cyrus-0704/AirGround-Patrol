@@ -1,5 +1,7 @@
 /* World coordinates are metres, X towards east, Z towards south, Y up. */
 export const base = [168, 516]
+export const apronSize = [47,26]
+export const onApron = (x,z) => Math.abs(x-base[0])<=apronSize[0]/2 && Math.abs(z-base[1])<=apronSize[1]/2
 export const patrolHeight = id => 74+id*6
 export const routeTarget = (state,route) => state.homeLeg ? state.home : route[state.waypoint]
 export const targetLabel = state => state.homeLeg ? '起降平台' : '航点 '+String(state.waypoint+1).padStart(2,'0')
@@ -33,7 +35,7 @@ export const roadX = z => 145 + 68 * Math.sin((z - 516) / 152) + 25 * Math.sin((
 export const villages = [
   {name:'云杉村',x:34,z:154,level:18,r:68},
   {name:'石河村',x:297,z:-1120,level:19,r:79},
-  {name:'松林村',x:149,z:1670,level:17,r:73},
+  {name:'松林村',x:-1110,z:1460,level:131,r:67},
   {name:'北山村',x:93,z:-2350,level:17,r:65}
 ]
 export const towerX = z => 478 + 132*Math.sin(z/462) + 54*Math.cos(z/209)
@@ -41,7 +43,32 @@ export const towers = Array.from({length:33},(_,i) => {
   const z=2720-i*170
   return [towerX(z),z]
 })
-export const slidePath = [[962,635],[802,491],[681,442],[512,386],[415,326],[332,315],[226,270],[151,258],[98,242],[43,223]]
+// Songlin lies on the west slope. A contour road crosses the fan north of the settlement.
+const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u)}
+export function laneX(z) {
+  const d=z-1460
+  return -1110+smooth(38,100,Math.abs(d))*(22*Math.sin(d/43)+14*Math.sin(d/29))+
+    Math.max(0,Math.abs(d)-135)*.72
+}
+export const songlinRoad=Array.from({length:161},(_,i)=>[laneX(1010+5*i),1010+5*i])
+export const slideSite=[laneX(1345),1345]
+export const slideArea=[-1700,1000,960,820]
+export function slideZ(x) {
+  const t=(x+1600)/600
+  return 1353-179*(1-t)**2+17*Math.sin(12*t)+8*Math.sin(27*t)
+}
+// Positive on exposed ground. A scarp feeds a confined reach and several runout lobes.
+export function debrisDepth(x,z) {
+  if(x< -1610 || x> -925 || z<1100 || z>1445) return -100
+  const t=(x+1600)/600, side=z-slideZ(x)
+  const edge=3*Math.sin(.19*x+.074*z)+2.2*Math.sin(.33*z-.04*x)+1.6*Math.cos(.45*x+.36*z)
+  const width=14+5*Math.sin(18*t)+4*Math.cos(35*t)+19*smooth(.52,.84,t)
+  const channel=Math.min(width-Math.abs(side),x+1595,-1065-x)
+  const lobe=(cx,cz,a,b,k)=>b*(1-Math.hypot((x-cx)/a,(z-cz-k*(x-cx))/b))
+  return Math.max(channel,lobe(-1552,1207,47,35,.47),
+    lobe(-1115,1330,96,51,.03),lobe(-1054,1364,89,32,.42),
+    lobe(-1060,1311,98,24,-.35),lobe(-1037,1335,88,25,.01))+edge
+}
 export const missionNames = {forest:'森林巡检', power:'电网巡检', slide:'泥石流灾后巡检'}
 
 const ridge = (x, z, radius) => Math.exp(-(x * x + z * z) / (radius * radius))
@@ -75,6 +102,13 @@ export function height(x, z) {
     (.51+.49*Math.min(1,rise/43)) + shoreline*bars*.22
   const t = Math.max(0, Math.min(1, (apron - 42) / 44))
   let level = 20 + (terrain - 20) * t * t * (3 - 2 * t)
+  // Incise the drainage into the same ground sampled by the renderer and flight physics.
+  if (x> -1660 && x< -940 && z>1000 && z<1500) {
+    const u=Math.max(0,Math.min(1,(x+1600)/600)),dy=Math.abs(z-slideZ(x))
+    const blend=smooth(-1660,-1600,x)*(1-smooth(-1000,-940,x))*(1-smooth(12,78,dy))
+    const bed=104+147*(1-u)**1.3+Math.min(16,.009*dy*dy)*(1-.75*smooth(.5,1,u))
+    level+=(bed-level)*blend
+  }
   for (const village of villages) {
     const dx=x-village.x,dz=z-village.z
     if (Math.abs(dx)>village.r+34 || Math.abs(dz)>village.r+34) continue
@@ -90,7 +124,7 @@ const sample = fn => Array.from({length: 301}, (_, i) => {
 })
 
 export const world = {
-  type: 'WORLD', base, halfExtent, mission:'forest', river: sample(riverX), road: sample(roadX),
+  type: 'WORLD', base, halfExtent, mission:'forest', river: sample(riverX), road: sample(roadX), songlinRoad,
   routes: [
     [[-620, -60], [-1650, -250], [-2380, -1120], [-1960, -2360], [-875, -2020], [-325, -980]],
     [[534,196], [760, -1270], [1690, -2360], [2430, -1690], [1940, -620], [865, 120]],
@@ -105,8 +139,8 @@ export const routes = {
     [[towerX(-170)+80,-170], ...towers.slice(18).map(([x,z])=>[x-46,z]),[1035,-1920],[755,-540]]
   ],
   slide:[
-    [[68,219],[15,74],[roadX(-460),-460],[290,-1120],[81,-60]],
-    [[115,240],[306,297],[534,411],[817,490],[962,642],[652,621],[379,424]],
-    [[483,375],[261,276],[30,192],[riverX(210),210],[riverX(720),720],[153,1670],[245,855]]
+    [[-825,1280],slideSite,[-1340,1285],[-1560,1200],[-1490,1040],[-970,1090]],
+    [[-985,1580],[-1110,1460],[-1128,1260],[-1200,1190],[-1260,1380],[-1100,1620]],
+    [[-1010,1200],[-1050,1395],[-950,1530],[-818,1710],[-530,1500],[riverX(995),995]]
   ]
 }

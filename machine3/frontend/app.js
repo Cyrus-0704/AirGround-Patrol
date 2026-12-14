@@ -10,6 +10,7 @@ import {$,all,text,icon,notify,safe,num,unit,drone,time,drawTrend,percentile} fr
 
 const ids = [1,2,3];
 const modes = {AUTO:'巡航', HOVER:'悬停', MANUAL:'手动', RETURN:'返航', LANDED:'已着陆'};
+const modeLabel = s => s?.mode==='LANDED' && s.landing==='airport' ? '已回场' : modes[s?.mode];
 const events = {normal:'正常',fog:'云雾',smoke:'疑似烟雾',fire:'疑似明火',both:'疑似烟火',unknown:'未判定',
   tower:'疑似杆塔倾斜',wire:'疑似导线异常',debris:'疑似泥石流堆积',blocked:'疑似道路阻断'};
 const offline = () => ({flight:false,compute:false,replay:false,owners:['','',''],leases:[0,0,0]});
@@ -134,7 +135,7 @@ function renderFlight() {
     $('select'+id).classList.toggle('selected',id===selected);
     $('select'+id).setAttribute('aria-pressed',String(id===selected));
     $('mode'+id).classList.toggle('live',!!plane);
-    text('mode'+id,plane ? plane.boost?'加速中':modes[plane.mode] || plane.mode : '离线');
+    text('mode'+id,plane ? plane.boost?'加速中':modeLabel(plane) || plane.mode : '离线');
     text('read'+id+'0',num(plane?.altitude));
     text('read'+id+'1',num(plane?.horizontalSpeed,1));
     text('read'+id+'2',num(plane?.battery));
@@ -178,7 +179,7 @@ function renderFlight() {
   text('pilotName',drone(selected));
   text('pilotMission',missionNames[telemetry?.mission] || '巡检任务');
   $('keyboardStatus').hidden = !driving || !!status.replay;
-  const flightMode = current?.takingOff ? '起飞中' : current?.boost ? '手动加速' : modes[current?.mode];
+  const flightMode = current?.takingOff ? '起飞中' : current?.boost ? '手动加速' : modeLabel(current);
   hud.update(current,flightMode,feeds.reading(selected));
   const {distance} = homeVector(current);
   const facts = [
@@ -318,6 +319,8 @@ function receive(msg) {
     case 'STATUS': setStatus(msg); break;
     case 'TELEMETRY':
       if (!Array.isArray(msg.uavs)) return;
+        if(status.owners?.[selected-1]==='remote' && pick(selected)?.mode==='MANUAL' &&
+           msg.uavs.some(p=>p.id===selected && p.mode==='LANDED')) control.release();
       telemetry = msg;
       if (msg.mission && document.activeElement !== $('mission')) $('mission').value = msg.mission;
       lastData = performance.now();

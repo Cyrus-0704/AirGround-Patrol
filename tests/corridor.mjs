@@ -21,9 +21,13 @@ function check(d) {
   values.push(distance(d.home,raw[0],x,z))
   if(c.transfer) values.push(distance(c.transfer,raw[0],x,z))
   const r=Math.min(...values)
-  assert(r<=corridor.halfWidth+tolerance && Math.abs(c.distance-r)<tolerance)
-  assert(Math.abs(c.margin+r-corridor.halfWidth)<tolerance)
-  assert(altitude<=corridor.ceiling+tolerance && altitude>=lowerBound(x,z,d.home)-tolerance)
+  assert(Math.abs(c.distance-r)<tolerance)
+  assert(Math.abs(c.margin-Math.max(0,corridor.halfWidth-r))<tolerance)
+  assert(altitude>=1.1-tolerance)
+  if(d.state.mode==='AUTO'||d.state.mode==='RETURN'){
+    assert(r<=corridor.halfWidth+tolerance)
+    if(!c.rejoining) assert(altitude<=corridor.ceiling+.001 && altitude>=lowerBound(x,z,d.home)-.001)
+  } else if(d.state.mode!=='LANDED') assert(c.free && !c.warning)
   assert(Math.abs(altitude-(y-Math.max(waterLevel,height(x,z))))<tolerance)
   maxDistance=Math.max(maxDistance,r)
   maxHeight=Math.max(maxHeight,altitude)
@@ -61,25 +65,87 @@ for(const fps of [20,60,144]) {
   const step=drive(d,fps,weatherState('clear',0))
   d.control({cmd:'TAKE_CONTROL',lease:51})
   step(17,['Space'])
-  assert.equal(s.altitude,corridor.ceiling)
+  assert(s.altitude>corridor.ceiling+40)
   step(19,['KeyW'])
   step(5)
   step(14,['ShiftLeft','KeyA'])
-  assert(s.corridor.margin<2 && s.x<x-88)
+  assert(s.corridor.free && s.x<x-400 && s.corridor.distance>300)
   const here=s.z
   step(5,['KeyW','KeyA','ShiftLeft'])
-  assert(s.z<here-42,'cannot slide along the boundary')
-  step(15,['ControlLeft'])
-  assert.equal(s.altitude,corridor.floor)
+  assert(s.z<here-42,'manual diagonal movement blocked')
+  for(let n=0;n<100 && s.altitude>24;n++) step(.25,['ControlLeft'])
+  assert(s.altitude<corridor.floor && s.mode==='MANUAL')
+  step(2)
   step(3,['KeyD'])
-  assert(s.corridor.margin>5,'cannot fly back inward')
-  step(17,['KeyD','ShiftLeft'])
-  assert(s.corridor.margin<2 && s.x>x+88)
+  assert(s.altitude<corridor.floor && s.corridor.distance>200)
+  d.control({cmd:'RELEASE_CONTROL'})
+  step(2)
+  assert(s.corridor.free && s.corridor.distance>200)
+  const pos=[s.x,s.y,s.z]
   d.control({cmd:'RETURN_HOME'})
-  step(150)
+  assert.deepEqual([s.x,s.y,s.z],pos)
+  assert(s.corridor.transfer && s.corridor.rejoining)
+  step(250)
   assert.equal(s.mode,'LANDED')
 }
-console.log('PASS left and right walls, tangential motion, top, bottom, return at 20/60/144 Hz')
+console.log('PASS manual flight outside corridor and height band, hover and return at 20/60/144 Hz')
+
+// Re-enter from well above the autopilot band without snapping down to its ceiling.
+{
+  const d=new Drone(1),s=d.state,step=drive(d,60,weatherState('clear',0))
+  d.control({cmd:'TAKE_CONTROL',lease:51})
+  step(23,['Space','KeyD'])
+  assert(s.altitude>corridor.ceiling && s.corridor.free)
+  const oldAltitude=s.altitude
+  d.control({cmd:'AUTO_PATROL'})
+  assert.equal(s.altitude,oldAltitude)
+  assert(s.corridor.rejoining)
+  step(35)
+  assert(!s.corridor.free && !s.corridor.rejoining && s.altitude<=corridor.ceiling)
+  assert(s.corridor.distance<=corridor.halfWidth)
+}
+console.log('PASS automatic return to cruise band from above the ceiling')
+{
+  const d=new Drone(1),s=d.state,step=drive(d,60,weatherState('clear',0))
+  s.x=2980;s.z=350;s.yaw=90;s.altitude=275;s.y=height(s.x,s.z)+s.altitude
+  d.control({cmd:'TAKE_CONTROL',lease:51})
+  step(6,['KeyW','ShiftLeft','Space'])
+  assert(s.x>3100 && s.altitude>corridor.ceiling)
+  step(10)
+  assert(s.horizontalSpeed<.1)
+  const x=s.x
+  step(60,['KeyC'])
+  assert.equal(s.mode,'LANDED')
+  assert(Math.abs(s.x-x)<3 && s.x>3100)
+  d.control({cmd:'TAKE_CONTROL',lease:52})
+  d.control({cmd:'MANUAL_MOVE',lease:52,seq:1,pad:{takeoff:true}})
+  assert(s.takingOff)
+  const landedX=s.x
+  d.step(.2,d.lastMove)
+  assert(s.altitude>1.1)
+  d.control({cmd:'RETURN_HOME'})
+  step(.2)
+  assert(Math.abs(s.x-landedX)<1)
+  step(500)
+  assert.equal(s.mode,'LANDED')
+  assert(Math.hypot(s.x-d.home[0],s.z-d.home[1])<.01)
+}
+console.log('PASS crossing the map edge, landing outside, taking off and returning without a snap')
+
+for(const [dx,dz,site] of [[19,9,'airport'],[-23.5,13,'airport'],[23.6,0,'field'],[0,-13.1,'field']]) {
+  const d=new Drone(1),s=d.state
+  const x=base[0]+dx,z=base[1]+dz
+  Object.assign(s,{x,z,altitude:14,y:height(x,z)+14})
+  d.control({cmd:'TAKE_CONTROL',lease:51})
+  const step=drive(d,60,weatherState('clear',0))
+  step(9,['KeyC'])
+  assert.deepEqual([s.mode,s.landing,s.x,s.z],['LANDED',site,x,z])
+  const y=s.y
+  d.control({cmd:'RETURN_HOME'})
+  step(1)
+  assert.deepEqual([s.mode,s.x,s.z,s.y],['LANDED',x,z,y])
+}
+console.log('PASS apron area, edge, off-field landing, no auto-launch or pad snapping')
 
 for(const [name,missions] of Object.entries(routes))for(let id=1;id<=3;id++){
   const d=new Drone(id)

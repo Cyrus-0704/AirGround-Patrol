@@ -45,6 +45,12 @@ function cartography(model) {
   }
   path(model.road);
   stroke('#1e322c',26);
+  if (model.songlinRoad?.length > 1) {
+    path(model.songlinRoad);
+    stroke('#1e322c',20);
+    stroke('#e6d5a8',10);
+    path(model.road);
+  }
   stroke('#e6d5a8',14);
   path(towers);
   stroke(model.mission==='power'?'#ffc462':'#e3cea582',model.mission==='power'?11:6);

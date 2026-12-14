@@ -2,10 +2,10 @@ import * as T from '/assets/three.module.js'
 import {pilot} from '/assets/control.js'
 import {weatherState} from '/assets/weather.js'
 import {weatherControl} from '/assets/weather-control.js'
-import {height, world, routes, towers, roadX, base, waterLevel, patrolHeight, targetLabel} from '/assets/terrain.js'
+import {height, world, routes, towers, slideSite, base, waterLevel, patrolHeight, targetLabel} from '/assets/terrain.js'
 import {Drone, rad} from './drone.js'
 import {corridor} from '/assets/corridor.js'
-import {routeLayers} from '/assets/route-layers.js'
+import {routeHint,routeLayers} from '/assets/route-layers.js'
 import {corridorMesh} from '/assets/airspace.js'
 import {CameraStream} from './encoder.js'
 import {instruments,viewHeading,moveOrbit} from './instruments.js'
@@ -14,6 +14,7 @@ import {buildScene, colors, fireSite, smokeSite} from './forest.js'
 const el = id => document.getElementById(id)
 const showInstruments = instruments(el('compass'),el('attitude'))
 const modes = {AUTO:'巡航中', RETURN:'返航中', LANDED:'待起飞', HOVER:'悬停', MANUAL:'手动驾驶'}
+const modeLabel=s=>s.mode!=='LANDED' || !s.landing ? modes[s.mode] : s.landing==='airport'?'已回场':'已着陆'
 const drones = [1,2,3].map(id => new Drone(id))
 world.corridor=corridor
 world.homes=drones.map(d=>d.home)
@@ -175,8 +176,9 @@ function setView(next) {
 function refresh() {
   const s=selectedDrone().state
   const c=s.corridor
-  el('airspace').classList.toggle('limit',!!c.warning)
-  el('airspace').textContent=(c.warning || (c.transfer?'转场走廊':'航线走廊'))+
+  const hint=routeHint(s)
+  el('airspace').classList.toggle('limit',!hint && !!c.warning)
+  el('airspace').textContent=c.free ? hint : (hint || c.warning || (c.transfer?'转场走廊':'航线走廊'))+
     '  ·  横向余量 '+Math.max(0,Math.round(c.margin))+' m  ·  离地 '+Number(c.floor.toFixed(1))+'–'+c.ceiling+' m'
   skyControl.update(weather, retired || socket?.readyState!==WebSocket.OPEN)
   refreshInstruments(s)
@@ -185,7 +187,7 @@ function refresh() {
   el('speed').textContent=s.speed.toFixed(1)
   el('yaw').textContent=Math.round(s.yaw)%360
   el('angle').textContent=Math.round(s.gimbal)
-  el('mode').textContent=s.takingOff?'起飞中':s.boost?'手动加速':modes[s.mode]
+  el('mode').textContent=s.takingOff?'起飞中':s.boost?'手动加速':modeLabel(s)
   el('pilot').textContent=owner==='local' ? '本地驾驶' : owner==='remote' ? '远程驾驶' : '未接管'
   el('pilot').classList.toggle('taken',Boolean(owner))
   el('manual').textContent=owner==='local' ? '释放控制' : owner==='remote' ? '远程驾驶中' : '手动驾驶'
@@ -195,7 +197,7 @@ function refresh() {
   el('gateway').classList.toggle('online',!!status.gateway)
   el('clock').textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false})
   drones.forEach(({state:d},i)=>{
-    rows[i].querySelector('small').textContent=modes[d.mode]
+    rows[i].querySelector('small').textContent=modeLabel(d)
     rows[i].querySelector('.power span').textContent=Math.round(d.battery)+'%'
     rows[i].style.setProperty('--charge',d.battery*.78+'%')
   })
@@ -325,7 +327,7 @@ function onboard(camera,s) {
   camera.rotation.set(s.cameraPitch*rad,-(s.yaw+s.pan)*rad,s.cameraRoll*rad,'YXZ')
 }
 function refreshInstruments(s) {
-  showInstruments(selectedDrone(),s.boost?'加速中':modes[s.mode],viewHeading(s,view,orbit.angle))
+  showInstruments(selectedDrone(),s.boost?'加速中':modeLabel(s),viewHeading(s,view,orbit.angle))
 }
 function externalView(s) {
   const angle=viewHeading(s,view,orbit.angle)*rad
@@ -451,7 +453,7 @@ window.collectSamples=(suite='forest',alternate=false)=>{
       mist.visible=label==='interference'
       if (label==='tower') buildings.toggleTower()
       buildings.debris.visible=label==='blocked'
-      const [x,z]=suite==='power'?towers[13]:suite==='slide'?[roadX(242),242]:fire.visible?fireSite:smokeSite
+      const [x,z]=suite==='power'?towers[13]:suite==='slide'?slideSite:fire.visible?fireSite:smokeSite
       const y=height(x,z)
       for (let i=0;i<(alternate?6:12);i++) {
         update(drones,(alternate?9:2)+i*.4,weather)
