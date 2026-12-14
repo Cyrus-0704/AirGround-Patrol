@@ -212,9 +212,10 @@ def exercise(recording):
             ground.send(msg("SET_WEATHER",preset="clear",speed=v,direction=a))
             ground.expect("NOTICE")
         print("PASS weather from both consoles and wind range checks")
-        # A stable clock offset between Windows and WSL must not revoke a valid lease.
+        # Simulate different offsets and clock rates across Windows and WSL.
         for sender,side,skew in [(local,"local",-9000),(ground,"remote",18000)]:
             epoch=int(time.time()*1000)+skew
+            started=time.monotonic()
             sender.send(msg("TAKE_CONTROL",time=epoch))
             token=local.expect("CONTROL",cmd="TAKE_CONTROL",owner=side)["lease"]
             sender.send(msg("MANUAL_MOVE",lease=token,seq=1,time=epoch-1000))
@@ -224,7 +225,7 @@ def exercise(recording):
                     local.send(heartbeat)
                 if n==80:
                     time.sleep(.75)  # A Wi-Fi gap should brake motion but retain the lease.
-                stamp=int(time.time()*1000)+skew
+                stamp=epoch+int((time.monotonic()-started)*(900 if side=="local" else 1100))
                 sender.send(msg("MANUAL_MOVE",lease=token,seq=n,time=stamp))
                 move=local.expect("CONTROL",id=1,owner=side)
                 assert move["cmd"]=="MANUAL_MOVE" and move["seq"]==n,move
@@ -232,7 +233,7 @@ def exercise(recording):
             sender.send(msg("RELEASE_CONTROL",lease=token))
             local.expect("CONTROL",cmd="RELEASE_CONTROL",lease=token)
             local.send(heartbeat)
-        print("PASS both pilots >6s with clock offsets and a 750ms stall, stale/future rejection")
+        print("PASS both pilots >6s with clock drift, a 750ms stall and stale/future rejection")
         local.send(msg("TAKE_CONTROL",time=int(time.time()*1000)-4000))
         token=local.expect("CONTROL",cmd="TAKE_CONTROL",owner="local")["lease"]
         local.expect("STATUS",local_input=True)

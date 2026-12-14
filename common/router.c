@@ -135,6 +135,9 @@ static void control(Json *j, enum Side side) {
         int64_t expected = now + o->clock_offset;
         if (!o->side || seq <= o->seq || stamp <= 0 ||
             stamp < expected-500 || stamp > expected+500) return;
+        // Browser and WSL monotonic clocks may advance at different rates.
+        // Track gradual drift from accepted samples only, not from a single late burst.
+        o->clock_offset += (stamp-expected)/8;
         o->seq = seq;
         o->last = now;
         to_plane(j);
