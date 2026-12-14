@@ -1,0 +1,14 @@
+林巡 UAV 机模
+
+原作《Drone》由 31415926 发布
+https://sketchfab.com/3d-models/drone-055841df0fb24cd4abde06a91f7d360a
+许可为 Creative Commons Attribution 4.0 International（CC BY 4.0）
+https://creativecommons.org/licenses/by/4.0/
+所用 GLB 来自 maruta/drone-playground
+https://github.com/maruta/drone-playground/blob/main/static/model/drone.glb
+
+本版改动包括场景比例与朝向、机身材质、机臂色带、顶盖、镜头、云台及尾灯。机顶标志取自本项目 machine1/index.html。
+请在展示或分发时保留原作者、原作链接、许可链接和改动说明。
+
+林巡-UAV.blend 是基于上述 GLB 制作的 Blender 场景，含四个独立旋翼。选择 UAV 下的模型可编辑，Studio 集合仅供渲染。
+aircraft.glb 适配本项目 machine1 的跟随视角。桨叶由 forest.js 绘制，机队颜色由 infrastructure.js 通过 Aircraft marking 材质设置。该文件不含展示场景的地面、灯光、相机或固定桨叶。
