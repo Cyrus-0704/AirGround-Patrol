@@ -159,23 +159,33 @@ export class Drone {
         this.lease = msg.lease
         this.seq = -1
         this.appliedSeq = -1
-        this.lastMove = performance.now()
+        this.lastConfirmed = this.lastMove = performance.now()
+        this.clockOffset = this.lastMove - msg.time
         s.mode = 'MANUAL'
         break
-      case 'MANUAL_MOVE':
-        if (s.mode !== 'MANUAL' || msg.lease !== this.lease || msg.seq <= this.seq) return
-        // Apply local input immediately, but only an acknowledged move renews the watchdog.
+      case 'MANUAL_MOVE': {
+        if (this.lease == null || msg.lease !== this.lease || msg.seq <= this.seq) return
+        const now=performance.now()
+        if (now-this.lastConfirmed >= 1800) return
+        if (Number.isFinite(this.clockOffset) && now-msg.time-this.clockOffset > 500) return
+        // A local stick sample is fresh even when the network echo is late.
+        // Only a matching confirmation can extend the lease or resume from a hold.
+        if (preview && (s.mode !== 'MANUAL' || now-this.lastConfirmed >= 1200)) return
         if (!preview) {
           this.seq = msg.seq
-          this.lastMove = performance.now()
+          this.lastConfirmed = now
         }
         if (msg.seq <= this.appliedSeq) return
+        if (s.mode === 'HOVER') s.mode = 'MANUAL'
+        if (s.mode !== 'MANUAL') return
+        this.lastMove = now
         this.appliedSeq = msg.seq
         this.keys = new Set(Array.isArray(msg.keys)?msg.keys:[])
         this.pad=msg.pad || null
         if(this.pad?.takeoff===true && s.altitude<=1.35 && Math.hypot(s.x-this.home[0],s.z-this.home[1])<=corridor.pad)
           s.takingOff=true
         break
+      }
       case 'HOVER':
       case 'RELEASE_CONTROL':
         this.stop()
@@ -199,7 +209,12 @@ export class Drone {
 
   step(dt, now, weather) {
     const s = this.state
-    if (s.mode === 'MANUAL' && now - this.lastMove >= 500) this.stop()
+    if (s.mode === 'MANUAL' && now - this.lastMove >= 500) {
+      const lease=this.lease
+      this.stop()
+      if (s.mode==='HOVER') this.lease=lease
+    }
+    if (s.mode==='HOVER' && now-this.lastConfirmed>=1800) this.lease=null
     if (s.mode === 'LANDED') return
     sampleWind(weather,s.x,s.z,s.altitude,now*.001,s)
     if (s.altitude>idleHeight+.15) s.flightSeconds+=dt

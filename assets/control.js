@@ -2,7 +2,7 @@ import {controller,XboxPilot} from './gamepad.js';
 
 // Both consoles share the same input state. Only the gateway issues leases.
 export function pilot(send, selected, side, onFlightPage = () => true, videoReady = () => true, aircraft = () => null) {
-    let status = {}, driving = 0, wanted = 0, seq = 0, epoch = 0;
+    let status = {}, driving = 0, wanted = 0, seq = 0, epoch = 0, pauseUntil = 0;
     const keys = new Set();
     const xbox = new XboxPilot();
     const movement = new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyC','Space',
@@ -21,6 +21,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
     function unlock() {
         ++requestId;
         wanted = 0;
+        pauseUntil = 0;
         xbox.reset();
         requested = locked = false;
         navigator.keyboard?.unlock?.();
@@ -55,6 +56,17 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
     function fullscreenChanged() {
         if (!document.fullscreenElement && (entered || locked)) release();
     }
+    // A stalled feed can preserve an existing lease, never an old motion or a new grant.
+    function videoPaused() {
+        if (videoReady(driving)) { pauseUntil = 0; return false; }
+        const now = performance.now();
+        // feeds.fresh already allows 425 ms since the last decoded picture.
+        pauseUntil ||= now + (1500 - 425);
+        keys.clear();
+        xbox.reset(true);
+        if (side !== 'remote' || now >= pauseUntil || (xbox.using && !controller())) release();
+        return true;
+    }
     function command(cmd, id = Number(selected()), args = {}) {
         if (status.replay) return;
         if (cmd === 'TAKE_CONTROL') {
@@ -63,7 +75,10 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
             wanted = id;
             if (!requested && (window.patrolDesktop || !xbox.using && navigator.userActivation?.isActive)) captureKeys();
         }
-        if (cmd==='MANUAL_MOVE' && xbox.motion) args={...args,pad:xbox.motion};
+        if (cmd==='MANUAL_MOVE') {
+            if (id !== driving || videoPaused()) return;
+            if (xbox.motion) args={...args,pad:xbox.motion};
+        }
         send({...args, type: 'CONTROL', cmd, id, owner: side, lease: status.leases?.[id-1] || 0,
             seq: ++seq, time: Math.round(performance.timeOrigin + performance.now()), keys: [...keys]});
     }
@@ -76,16 +91,19 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
     function update(next) {
         status = next;
         const id = (next.owners || []).indexOf(side) + 1;
+        const lease = next.leases?.[id-1];
+        const changed = epoch !== lease || driving !== id;
         // A grant can arrive after blur, a selection change or leaving pilot view.
-        if (id && (id !== wanted || id !== Number(selected()) || document.hidden || !onFlightPage() || !videoReady(id))) {
+        if (id && (id !== wanted || id !== Number(selected()) || document.hidden || !onFlightPage() ||
+                   (changed && !videoReady(id)))) {
             command('RELEASE_CONTROL', id);
             driving = 0;
             keys.clear();
             if (id === wanted) unlock();
             return;
         }
-        const lease = next.leases?.[id-1];
-        if (epoch !== lease || driving !== id) {
+        if (id && !changed) { videoPaused(); return; }
+        if (changed) {
             keys.clear();
             epoch = lease;
             driving = id;
@@ -115,7 +133,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
     function pollPad() {
         const id=Number(selected()), owner=status.owners?.[id-1];
         const usable=status.flight && !status.replay && (!owner || owner===side) &&
-            !document.hidden && document.hasFocus?.() && onFlightPage() && videoReady(id);
+            !document.hidden && document.hasFocus?.() && onFlightPage() && (driving===id || videoReady(id));
         const pad=usable && controller();
         const popup=pad && document.querySelector('dialog[open],[popover]:popover-open');
         const previous=xbox.using;
@@ -131,7 +149,9 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
         if(previous!==xbox.using) showLock();
     }
     const tick = setInterval(() => {
-        if (wanted && (Number(selected()) !== wanted || !onFlightPage() || document.hidden || !videoReady(wanted))) release();
+        if (wanted && (Number(selected()) !== wanted || !onFlightPage() || document.hidden ||
+                       (!driving && !videoReady(wanted)))) { release(); return; }
+        if (driving && videoPaused()) return;
         pollPad();
         if (driving) command('MANUAL_MOVE', driving);
     }, 50);

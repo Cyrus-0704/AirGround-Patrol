@@ -331,7 +331,8 @@ void tick(void) {
         changed = true;
     }
     for (int i=0;i<3;i++) {
-        if (owners[i].side && now-owners[i].last >= 480) {
+        // The simulator brakes after 500 ms. Keep the lease through a short Wi-Fi stall.
+        if (owners[i].side && now-owners[i].last >= 1800) {
             release(i);
             changed = true;
         }

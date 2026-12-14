@@ -24,12 +24,7 @@ function send(message) {
   if (message.type === 'CONTROL' && !status.flight) return;
   channel.send(JSON.stringify(message));
 }
-function canPilot(id) {
-  if (feeds.fresh(id)) return true;
-  if (status.owners?.[id-1]==='remote') notify('图传中断，已退出远程驾驶');
-  return false;
-}
-const control = pilot(send,() => selected,'remote',() => page==='overview' || page==='pilot',canPilot,
+const control = pilot(send,() => selected,'remote',() => page==='overview' || page==='pilot',id => feeds.fresh(id),
   ()=>page==='pilot'?pick(selected):null);
 const weather = weatherControl(control);
 const hud = instruments();
@@ -55,7 +50,7 @@ function select(id) {
   renderFlight();
 }
 function navigate(name) {
-  if (name !== 'overview' && name !== 'pilot') control.release();
+  if (page === 'pilot' && name !== 'pilot') control.release();
   page = name;
   all('main').forEach(main => main.hidden = main.id !== page);
   all('nav button').forEach(btn => {
@@ -177,7 +172,8 @@ function renderFlight() {
       (cmd === 'TOGGLE_TOWER' && telemetry?.scene?.tower) ||
       (cmd === 'TOGGLE_SLIDE' && telemetry?.scene?.slide)));
   }
-  text('owner',status.replay ? '回放' : driving ? '远程驾驶中' : owner ? '本地驾驶中' : '未接管');
+  text('owner',status.replay ? '回放' : driving ? (feeds.fresh(selected) ? '远程驾驶中' : '图传暂停 · 等待恢复') :
+    owner ? '本地驾驶中' : '未接管');
   $('owner').classList.toggle('on',driving);
   text('pilotName',drone(selected));
   text('pilotMission',missionNames[telemetry?.mission] || '巡检任务');

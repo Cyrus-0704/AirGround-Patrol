@@ -219,7 +219,11 @@ def exercise(recording):
             token=local.expect("CONTROL",cmd="TAKE_CONTROL",owner=side)["lease"]
             sender.send(msg("MANUAL_MOVE",lease=token,seq=1,time=epoch-1000))
             sender.send(msg("MANUAL_MOVE",lease=token,seq=2,time=epoch+1000))
-            for n in range(3,15):
+            for n in range(3,115):
+                if n%15==0:
+                    local.send(heartbeat)
+                if n==80:
+                    time.sleep(.75)  # A Wi-Fi gap should brake motion but retain the lease.
                 stamp=int(time.time()*1000)+skew
                 sender.send(msg("MANUAL_MOVE",lease=token,seq=n,time=stamp))
                 move=local.expect("CONTROL",id=1,owner=side)
@@ -228,7 +232,7 @@ def exercise(recording):
             sender.send(msg("RELEASE_CONTROL",lease=token))
             local.expect("CONTROL",cmd="RELEASE_CONTROL",lease=token)
             local.send(heartbeat)
-        print("PASS local and remote clock offsets, stale/future rejection and sustained control")
+        print("PASS both pilots >6s with clock offsets and a 750ms stall, stale/future rejection")
         ground.send(msg("TAKE_CONTROL"))
         order=local.expect("CONTROL",cmd="TAKE_CONTROL",owner="remote")
         lease=order["lease"]
@@ -243,9 +247,9 @@ def exercise(recording):
         valid=local.expect("CONTROL",cmd="MANUAL_MOVE")
         assert valid["seq"]==3 and valid["keys"]==["KeyW","ShiftLeft"]
         ground.send(msg("MANUAL_MOVE",seq=3,lease=lease,time=stamp,keys=["ControlLeft"]))
-        released=local.expect("CONTROL",timeout=2,id=1)
+        released=local.expect("CONTROL",timeout=3,id=1)
         assert released["cmd"]=="RELEASE_CONTROL"
-        assert 350<=time.time()*1000-stamp<900
+        assert 1650<=time.time()*1000-stamp<2400
         print("PASS exclusive control, different aircraft, stale lease/sequence, manual silence release")
         model=ground.expect("MODEL",service="online",mode="SHADOW",enabled=True)
         assert model["online"] and model["queued"]+model["inflight"]==model["pending"]
@@ -321,10 +325,11 @@ def exercise(recording):
         view=WS(8080)
         resources.callback(view.close)
         view.expect("STATUS",replay=True)
-        view.expect("AI_PROGRESS",stage="inferencing",manual=True,frame_id=15)
+        # The recording includes both sustained-control exercises before the first frame.
+        view.expect("AI_PROGRESS",timeout=25,stage="inferencing",manual=True,frame_id=15)
         view.expect("AI",event="smoke")
         view.expect("REPLAY_RESET",timeout=12)
-        view.expect("AI_PROGRESS",stage="completed",manual=True,frame_id=15)
+        view.expect("AI_PROGRESS",timeout=25,stage="completed",manual=True,frame_id=15)
         view.expect("AI",event="smoke")
     stop(playback)
     print("PASS filtered GOP, replay reset and second loop without other roles")

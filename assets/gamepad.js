@@ -29,10 +29,10 @@ export class XboxPilot {
   constructor(){
     this.reset()
   }
-  reset(){
+  reset(keepDriver=false){
     this.started=null
     this.motion=null
-    this.using=false
+    this.using=keepDriver && this.using
     this.neutral=true
     this.launched=false
     this.r3=false
@@ -40,13 +40,14 @@ export class XboxPilot {
   }
   poll(pad,state,now,driving) {
     const identity=pad && state ? pad.id+'/'+pad.index+'/'+state.id : ''
-    if(!identity || identity!==this.identity || this.last!==null && now-this.last>350) {
+    const gap=this.last===null ? 0 : now-this.last
+    if(!identity || identity!==this.identity || gap>1500) {
       const lost=this.using
       this.reset()
       this.identity=identity
       if(lost)return 'RELEASE_CONTROL'
       if(!identity)return
-    }
+    } else if(gap>350) this.reset(true) // Keep the same device, require neutral before further input.
     this.last=now
     const parked=state.mode==='LANDED' || state.altitude<1.35 && !state.takingOff
     const inner=pad.axes[0]>=.62 && pad.axes[2]<=-.62

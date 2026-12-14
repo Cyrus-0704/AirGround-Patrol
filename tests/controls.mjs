@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {pilot} from '../assets/control.js'
+import {XboxPilot} from '../assets/gamepad.js'
 
 // No browser-specific shortcuts are sent to the operating system in this test.
 globalThis.window=new EventTarget()
@@ -19,6 +20,7 @@ const key=(code,ctrlKey=false,type='keydown')=>{
   return event.defaultPrevented
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 for(const side of ['local','remote']){
   let visible=true, streaming=true
   const log=[]
@@ -54,12 +56,36 @@ for(const side of ['local','remote']){
   await flush()
   key('KeyW')
   streaming=false
-  await new Promise(resolve=>setTimeout(resolve,80))
+  if(side==='remote'){
+    const before=log.length
+    pad.update(grant)
+    key('KeyA')
+    await wait(150)
+    assert.equal(log.length,before)
+    streaming=true
+    await wait(80)
+    assert.equal(log.at(-1).cmd,'MANUAL_MOVE')
+    assert.equal(log.at(-1).lease,9)
+    assert.deepEqual(log.at(-1).keys,[])
+    key('KeyD')
+    assert.deepEqual(log.at(-1).keys,['KeyD'])
+    streaming=false
+    pad.update(grant)
+    await wait(1160)
+    assert.equal(log.filter(m=>m.cmd==='TAKE_CONTROL').length,3)
+  } else await wait(80)
+  assert.equal(log.at(-1).cmd,'RELEASE_CONTROL')
+  pad.update(none)
+  const denied=log.length
+  pad.command('TAKE_CONTROL')
+  assert.equal(log.length,denied)
+  streaming=true
+  pad.command('TAKE_CONTROL')
+  streaming=false
+  pad.update(grant)
   assert.equal(log.at(-1).cmd,'RELEASE_CONTROL')
   pad.update(none)
   const n=log.length
-  pad.command('TAKE_CONTROL')
-  assert.equal(log.length,n)
   streaming=true
   visible=false
   for(const code of ['KeyP','KeyR','KeyH'])key(code)
@@ -87,7 +113,30 @@ document.hasFocus=()=>true
 const device={id:'Xbox',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],
   buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
 navigator.getGamepads=()=>[device]
-const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const state={id:2,mode:'MANUAL',altitude:70}
+const xbox=new XboxPilot()
+xbox.poll(device,state,0,false)
+device.axes[1]=-1
+assert.equal(xbox.poll(device,state,50,false),'TAKE_CONTROL')
+assert.equal(xbox.poll(device,state,650,true),undefined)
+assert.equal(xbox.motion,null)
+assert(xbox.using)
+xbox.poll(device,state,700,true)
+assert.equal(xbox.motion,null)
+device.axes[1]=0
+xbox.poll(device,state,750,true)
+device.axes[1]=-1
+xbox.poll(device,state,800,true)
+assert.equal(xbox.motion.forward,1)
+assert.equal(xbox.poll(device,state,2300,true),undefined)
+assert.equal(xbox.poll(null,state,2350,true),'RELEASE_CONTROL')
+device.axes[1]=0
+xbox.poll(device,state,2400,false)
+device.axes[1]=-1
+assert.equal(xbox.poll(device,state,2450,false),'TAKE_CONTROL')
+assert.equal(xbox.poll(device,state,3951,true),'RELEASE_CONTROL')
+device.axes[1]=0
+console.log('PASS controller scheduling gap, neutral recovery, device loss and timeout')
 for(const side of ['local','remote']){
   const log=[]
   const pilot2=pilot(m=>log.push(m),()=>2,side,undefined,undefined,

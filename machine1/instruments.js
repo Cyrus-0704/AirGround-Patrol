@@ -5,9 +5,17 @@ const angle=n=>((n%360)+360)%360
 const wrap=n=>angle(n+180)-180
 const bearing=(x,z)=>angle(Math.atan2(x,-z)*180/Math.PI)
 
-export function viewHeading(state,view,orbitRadians,localLook) {
+export function viewHeading(state,view,orbitRadians) {
   if(view==='first') return angle(state.yaw+state.pan)
-  return angle(state.yaw+orbitRadians*180/Math.PI+(localLook?state.pan:0))
+  return angle(state.yaw+orbitRadians*180/Math.PI)
+}
+
+// The chase camera has its own orientation. Never import a pre-existing gimbal offset.
+export function moveOrbit(orbit,pad,dt) {
+  if (!pad) return
+  const turn=dt*Math.PI/4
+  orbit.angle+=(pad.lookX||0)*turn
+  orbit.elevation=Math.min(1.5,Math.max(-.17,orbit.elevation+(pad.lookY||0)*turn))
 }
 
 export function guidance(drone,viewYaw) {

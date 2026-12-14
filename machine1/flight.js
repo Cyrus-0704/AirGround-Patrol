@@ -8,7 +8,7 @@ import {corridor} from '/assets/corridor.js'
 import {routeLayers} from '/assets/route-layers.js'
 import {corridorMesh} from '/assets/airspace.js'
 import {CameraStream} from './encoder.js'
-import {instruments,viewHeading} from './instruments.js'
+import {instruments,viewHeading,moveOrbit} from './instruments.js'
 import {buildScene, colors, fireSite, smokeSite} from './forest.js'
 
 const el = id => document.getElementById(id)
@@ -68,7 +68,7 @@ function locateWaypoint(drone) {
   pin.style.left=(1+projected.x)*50+'%'
   pin.style.top=(1-projected.y)*50+'%'
 }
-const orbit={angle:.49,elevation:.4,radius:9.6}
+const orbit={angle:0,elevation:.28,radius:11}
 const canvas=el('scene')
 let renderer
 try {
@@ -204,6 +204,9 @@ function onCommand(msg) {
   }
   if (msg.type==='STATUS') {
     status=msg
+    for(const d of drones) {
+      if(d.lease!=null && d.lease!==status.leases?.[d.id-1]) d.stop()
+    }
     controls.update(status)
     return
   }
@@ -250,7 +253,7 @@ function connect() {
   socket.onopen=()=>send(world)
   socket.onmessage=event=>onCommand(JSON.parse(event.data))
   socket.onclose=()=>{
-    drones.forEach(d=>{if(d.state.mode==='MANUAL') d.stop()})
+    drones.forEach(d=>{if(d.lease!=null) d.stop()})
     status={}
     controls.update(status)
     if(!retired) setTimeout(connect,1000)
@@ -314,14 +317,12 @@ function onboard(camera,s) {
   camera.position.set(s.x,s.y-.36,s.z)
   camera.rotation.set(s.cameraPitch*rad,-(s.yaw+s.pan)*rad,s.cameraRoll*rad,'YXZ')
 }
-const localLook=()=>selectedDrone().pad && status.owners?.[selected-1]==='local'
 function refreshInstruments(s) {
-  showInstruments(selectedDrone(),s.boost?'加速中':modes[s.mode],viewHeading(s,view,orbit.angle,localLook()))
+  showInstruments(selectedDrone(),s.boost?'加速中':modes[s.mode],viewHeading(s,view,orbit.angle))
 }
 function externalView(s) {
-  const look=localLook()
-  const angle=viewHeading(s,view,orbit.angle,look)*rad
-  const tilt=T.MathUtils.clamp(orbit.elevation+(look?(s.gimbal-35)*rad:0),-.17,1.5)
+  const angle=viewHeading(s,view,orbit.angle)*rad
+  const tilt=orbit.elevation
   const dist=orbit.radius*Math.cos(tilt)
   const x=s.x-dist*Math.sin(angle),z=s.z+dist*Math.cos(angle)
   mainCamera.position.set(x, Math.max(height(x,z)+2, s.y+orbit.radius*Math.sin(tilt)), z)
@@ -336,11 +337,13 @@ function render(now) {
   const dt=Math.max(0,Math.min((now-lastFrame)/1000,.1))
   lastFrame=now
   for(const d of drones) {
-    const manual=d.state.mode==='MANUAL'
+    const leased=d.lease!=null
     d.step(dt,now,weather)
-    if(manual && d.state.mode!=='MANUAL' && status.owners?.[d.id-1]==='local')
+    if(leased && d.lease==null && status.owners?.[d.id-1]==='local')
       controls.release()
   }
+  if(view!=='first' && status.owners?.[selected-1]==='local')
+    moveOrbit(orbit,selectedDrone().pad,dt)
   update(drones, now*.001, weather)
   if(now>=nextShadow && drones.some(d=>Math.hypot(d.state.x-base[0],d.state.z-base[1])<75)){
     renderer.shadowMap.needsUpdate=true

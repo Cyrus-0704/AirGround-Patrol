@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Drone} from '../machine1/drone.js'
-import {viewHeading} from '../machine1/instruments.js'
+import {viewHeading,moveOrbit} from '../machine1/instruments.js'
 import {XboxPilot, readSticks} from '../assets/gamepad.js'
 import {RouteSelection} from '../assets/route-layers.js'
 
@@ -125,8 +125,8 @@ craft.control({cmd:'CAMERA_ROTATE',pan:-78,gimbal:12})
 button(11);assert.equal(step(50),'CAMERA_ROTATE')
 assert.equal(s.mode,'AUTO')
 assert.equal(s.gimbal,35)
-assert(Math.abs(viewHeading(s,'first',.55,false)-s.yaw)<1e-9)
-assert(Math.abs(viewHeading(s,'chase',0,true)-s.yaw)<1e-9)
+assert(Math.abs(viewHeading(s,'first',.55)-s.yaw)<1e-9)
+assert(Math.abs(viewHeading(s,'chase',0)-s.yaw)<1e-9)
 button(11,0);step(50)
 console.log('PASS R3 aligns to aircraft heading during auto patrol without taking control')
 button(2);assert.equal(step(100),'RETURN_HOME')
@@ -181,10 +181,34 @@ assert.equal(coupled.pad.forward,1)
 coupled.control(move(2,0),true)
 coupled.control(move(1,1))
 assert.equal(coupled.pad.forward,0)
-const acknowledged=coupled.lastMove
+const acknowledged=coupled.lastConfirmed
 coupled.control(move(3,-1),true)
-assert.equal(coupled.lastMove,acknowledged)
-coupled.step(.02,acknowledged+501)
+assert.equal(coupled.lastConfirmed,acknowledged)
+coupled.step(.02,coupled.lastMove+501)
 assert.equal(coupled.state.mode,'HOVER')
 assert.equal(coupled.pad,null)
-console.log('PASS local preview, no stale echo, lease gating and silence timeout')
+assert.equal(coupled.lease,27)
+coupled.control(move(4,1,26))
+assert.equal(coupled.state.mode,'HOVER')
+coupled.control(move(4,0))
+assert.equal(coupled.state.mode,'MANUAL')
+coupled.step(.02,coupled.lastMove+1810)
+assert.equal(coupled.lease,null)
+coupled.control(move(5,1))
+assert.equal(coupled.state.mode,'HOVER')
+console.log('PASS local preview, no stale echo, hold, recovery and lease expiry')
+
+const orbit={angle:0,elevation:.28,radius:11}
+const pose={yaw:42,pan:27,gimbal:65}
+pad.axes=[0,-1,0,0]
+for(let i=0;i<100;i++) moveOrbit(orbit,readSticks(pad),.05)
+assert.deepEqual(orbit,{angle:0,elevation:.28,radius:11})
+assert.equal(viewHeading(pose,'chase',orbit.angle),42)
+assert.equal(viewHeading(pose,'first',orbit.angle),69)
+pad.axes=[0,-1,1,0]
+moveOrbit(orbit,readSticks(pad),1)
+assert.equal(viewHeading(pose,'chase',orbit.angle),87)
+const previous={...orbit}
+moveOrbit(orbit,null,.1)
+assert.deepEqual(orbit,previous)
+console.log('PASS left stick does not import 27 degree gimbal pan, right stick turns chase camera')

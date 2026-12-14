@@ -6,9 +6,9 @@ import {weatherState} from '../assets/weather.js'
 
 const close=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} != ${b}`)
 const pose={yaw:359,pan:32}
-close(viewHeading(pose,'chase',.49,false),(.49*180/Math.PI+359)%360)
-close(viewHeading(pose,'orbit',Math.PI/2,true),121)
-close(viewHeading(pose,'first',Math.PI/2,false),31)
+close(viewHeading(pose,'chase',.49),(.49*180/Math.PI+359)%360)
+close(viewHeading(pose,'orbit',Math.PI/2),89)
+close(viewHeading(pose,'first',Math.PI/2),31)
 
 for(const [mission,plans] of Object.entries(routes)) for(const [i,route] of plans.entries()){
   const id=i+1
