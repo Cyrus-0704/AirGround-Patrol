@@ -33,7 +33,7 @@ export class CameraStream {
     this.force = true
     const settings = {
       width, height, framerate: fps, codec: this.avc,
-      bitrate: fps < 60 ? 1500000 : width === 1280 ? 6400000 : 2600000,
+      bitrate: fps < 60 ? (width === 640 ? 600000 : 1500000) : width === 1280 ? 6400000 : 2600000,
       latencyMode: 'realtime', avc: {format: 'annexb'}
     }
     try {

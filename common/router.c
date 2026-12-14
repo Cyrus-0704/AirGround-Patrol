@@ -10,7 +10,7 @@ enum Side { NONE, LOCAL, REMOTE };
 typedef struct {
     enum Side side;
     int lease;
-    int64_t seq, last;
+    int64_t seq, last, clock_offset;
 } Owner;
 static const char *names[] = {"", "local", "remote"};
 static Owner owners[3];
@@ -85,7 +85,10 @@ static void control(Json *j, enum Side side) {
         if (o->side && o->side != side) { notify_side(side,"该机已由另一端接管"); return; }
         if (o->side == side) { status(); return; }
         release_side(side);
-        *o = (Owner){side, ++next_lease, 0, mono_ms()};
+        // Compare elapsed times within this lease. Browser and gateway clocks can differ.
+        int64_t now = mono_ms(), stamp = wide(j,"time");
+        if (stamp <= 0 || stamp > INT64_MAX/2) stamp = wall_ms();
+        *o = (Owner){side, ++next_lease, 0, now, stamp-now};
         setnum(j,"lease",o->lease);
         to_plane(j);
         status();
@@ -119,10 +122,12 @@ static void control(Json *j, enum Side side) {
     if (o->side && number(j,"lease") != o->lease) return;
     if (!strcmp(cmd,"MANUAL_MOVE")) {
         int64_t seq = wide(j,"seq");
-        int64_t age = wall_ms() - wide(j,"time");
-        if (!o->side || seq <= o->seq || age > 500 || age < -500) return;
+        int64_t now = mono_ms(), stamp = wide(j,"time");
+        int64_t expected = now + o->clock_offset;
+        if (!o->side || seq <= o->seq || stamp <= 0 ||
+            stamp < expected-500 || stamp > expected+500) return;
         o->seq = seq;
-        o->last = mono_ms();
+        o->last = now;
         to_plane(j);
     } else if (!strcmp(cmd,"CAMERA_ROTATE")) {
         to_plane(j);
@@ -255,8 +260,14 @@ static void frame(int source, unsigned char *data, size_t n) {
             web_send(true,data,n);
             send_packet(AI_VIDEO,data,n);
         } else if (last_frame[i]) {
+            // One request refreshes all three feeds. Coalesce gaps from the same burst.
+            static int64_t next_refresh;
             last_frame[i] = 0;
-            force_keyframe();
+            int64_t now = mono_ms();
+            if (now >= next_refresh) {
+                force_keyframe();
+                next_refresh = now + 200;
+            }
         }
     }
 #endif

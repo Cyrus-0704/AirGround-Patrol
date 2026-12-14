@@ -165,3 +165,26 @@ button(3)
 assert.equal(controller2.poll(pad,low.state,50,false),undefined)
 assert.equal(controller2.poll(pad,{...low.state,mode:'HOVER'},100,false),undefined)
 console.log('PASS B plus left stick during descent; no Y launch after touchdown or disconnect')
+
+// Local motion can lead its echo. It never grants control or extends the timeout.
+const coupled=new Drone(3)
+coupled.state.altitude=60
+coupled.state.y+=59
+const move=(seq,forward,lease=27)=>({cmd:'MANUAL_MOVE',lease,seq,keys:[],pad:{forward}})
+coupled.control(move(1,1),true)
+assert.equal(coupled.pad,null)
+coupled.control({cmd:'TAKE_CONTROL',lease:27})
+coupled.control(move(1,1,26),true)
+assert.equal(coupled.pad,null)
+coupled.control(move(1,1),true)
+assert.equal(coupled.pad.forward,1)
+coupled.control(move(2,0),true)
+coupled.control(move(1,1))
+assert.equal(coupled.pad.forward,0)
+const acknowledged=coupled.lastMove
+coupled.control(move(3,-1),true)
+assert.equal(coupled.lastMove,acknowledged)
+coupled.step(.02,acknowledged+501)
+assert.equal(coupled.state.mode,'HOVER')
+assert.equal(coupled.pad,null)
+console.log('PASS local preview, no stale echo, lease gating and silence timeout')

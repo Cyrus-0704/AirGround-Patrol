@@ -65,7 +65,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
         }
         if (cmd==='MANUAL_MOVE' && xbox.motion) args={...args,pad:xbox.motion};
         send({...args, type: 'CONTROL', cmd, id, owner: side, lease: status.leases?.[id-1] || 0,
-            seq: ++seq, time: Date.now(), keys: [...keys]});
+            seq: ++seq, time: Math.round(performance.timeOrigin + performance.now()), keys: [...keys]});
     }
     function release() {
         keys.clear();

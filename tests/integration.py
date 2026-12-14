@@ -212,6 +212,23 @@ def exercise(recording):
             ground.send(msg("SET_WEATHER",preset="clear",speed=v,direction=a))
             ground.expect("NOTICE")
         print("PASS weather from both consoles and wind range checks")
+        # A stable clock offset between Windows and WSL must not revoke a valid lease.
+        for sender,side,skew in [(local,"local",-9000),(ground,"remote",18000)]:
+            epoch=int(time.time()*1000)+skew
+            sender.send(msg("TAKE_CONTROL",time=epoch))
+            token=local.expect("CONTROL",cmd="TAKE_CONTROL",owner=side)["lease"]
+            sender.send(msg("MANUAL_MOVE",lease=token,seq=1,time=epoch-1000))
+            sender.send(msg("MANUAL_MOVE",lease=token,seq=2,time=epoch+1000))
+            for n in range(3,15):
+                stamp=int(time.time()*1000)+skew
+                sender.send(msg("MANUAL_MOVE",lease=token,seq=n,time=stamp))
+                move=local.expect("CONTROL",id=1,owner=side)
+                assert move["cmd"]=="MANUAL_MOVE" and move["seq"]==n,move
+                time.sleep(.05)
+            sender.send(msg("RELEASE_CONTROL",lease=token))
+            local.expect("CONTROL",cmd="RELEASE_CONTROL",lease=token)
+            local.send(heartbeat)
+        print("PASS local and remote clock offsets, stale/future rejection and sustained control")
         ground.send(msg("TAKE_CONTROL"))
         order=local.expect("CONTROL",cmd="TAKE_CONTROL",owner="remote")
         lease=order["lease"]

@@ -22,7 +22,11 @@ let view = 'chase'
 let socket, video, status = {}, frameRate = 0, messageTimer, retired=false
 const runId = crypto.randomUUID()
 const send = msg => {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg))
+  if (socket?.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(msg))
+    if (msg.cmd==='MANUAL_MOVE' && status.owners?.[msg.id-1]==='local')
+      drones[msg.id-1].control(msg,true)
+  }
   else notice('飞行端连接中，请稍后重试')
 }
 const controls = pilot(send, () => selected, 'local',undefined,undefined,()=>selectedDrone().state)
@@ -331,7 +335,12 @@ function render(now) {
   if (streams[0].fps>=60 && !streams.some(s=>s.ready && now+2>=s.due)) return
   const dt=Math.max(0,Math.min((now-lastFrame)/1000,.1))
   lastFrame=now
-  for(const d of drones) d.step(dt,now,weather)
+  for(const d of drones) {
+    const manual=d.state.mode==='MANUAL'
+    d.step(dt,now,weather)
+    if(manual && d.state.mode!=='MANUAL' && status.owners?.[d.id-1]==='local')
+      controls.release()
+  }
   update(drones, now*.001, weather)
   if(now>=nextShadow && drones.some(d=>Math.hypot(d.state.x-base[0],d.state.z-base[1])<75)){
     renderer.shadowMap.needsUpdate=true

@@ -13,12 +13,22 @@
 #include <time.h>
 #include <unistd.h>
 
+typedef struct VideoPacket {
+    struct VideoPacket *next;
+    size_t size;
+    int64_t queued;
+    unsigned char bytes[];
+} VideoPacket;
+
 typedef struct {
     int fd, listener;
     bool dialing;
     int64_t retry;
     unsigned char *data;
     size_t have, need;
+    VideoPacket *first, *last;
+    size_t offset, pending;
+    unsigned packets;
 } Stream;
 static Stream streams[CHANNELS];
 static volatile sig_atomic_t stop;
@@ -93,14 +103,29 @@ static bool active(int i) {
 }
 bool connected(int i) { return streams[i].fd >= 0 && !streams[i].dialing; }
 
+static void pop_video(Stream *s) {
+    VideoPacket *p = s->first;
+    s->first = p->next;
+    if (!s->first) s->last = NULL;
+    s->offset = 0;
+    s->pending -= p->size;
+    s->packets--;
+    free(p);
+}
+
 static void disconnect(int i) {
     Stream *s = &streams[i];
     bool was_up = connected(i);
     if (s->fd >= 0) close(s->fd);
     s->fd = -1;
     s->have = s->need = 0;
+    while (s->first) pop_video(s);
     s->retry = mono_ms() + 800;
     if (was_up) network_change(i, false);
+    // The compute end only reads video. After a partition its old socket may
+    // outlive the gateway's copy, so reconnect it with the control channel.
+    if (was_up && role == COMPUTE && i == AI_CTRL && streams[AI_VIDEO].fd >= 0)
+        disconnect(AI_VIDEO);
 }
 
 static void ready(int i) {
@@ -108,6 +133,11 @@ static void ready(int i) {
     int yes = 1;
     setsockopt(s->fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
     setsockopt(s->fd, SOL_SOCKET, SO_KEEPALIVE, &yes, sizeof(yes));
+    if (i == FLIGHT_VIDEO || i == AI_VIDEO) {
+        // Keep unsent video in our expiring queue instead of a large kernel backlog.
+        int lowat = 64 * 1024;
+        setsockopt(s->fd, IPPROTO_TCP, TCP_NOTSENT_LOWAT, &lowat, sizeof(lowat));
+    }
     int timeout = 4000;
     setsockopt(s->fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &timeout, sizeof(timeout));
     s->dialing = false;
@@ -141,12 +171,51 @@ static int open_channel(int i, const char *host) {
     return 0;
 }
 
+// Once even one byte of a length prefix is on the wire the whole packet must follow.
+// Limit each writable turn to one send so control and telemetry stay responsive.
+static void flush_video(int i) {
+    Stream *s = &streams[i];
+    int64_t now = mono_ms();
+    while (s->first && !s->offset && now - s->first->queued > 180) pop_video(s);
+    VideoPacket *p = s->first;
+    if (!p) return;
+    ssize_t n = send(s->fd, p->bytes + s->offset, p->size - s->offset, MSG_DONTWAIT | MSG_NOSIGNAL);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return;
+    if (n <= 0) { disconnect(i); return; }
+    s->offset += n;
+    if (s->offset == p->size) pop_video(s);
+}
+
+static void queue_video(int i, const void *bytes, size_t n) {
+    Stream *s = &streams[i];
+    uint32_t len = htonl(n);
+    size_t size = sizeof(len) + n;
+    // A single large frame may exceed the byte budget, but cannot grow a backlog.
+    if (s->first && (s->packets >= 32 || s->pending + size > 512 * 1024)) return;
+    VideoPacket *p = malloc(sizeof(*p) + size);
+    if (!p) return;
+    p->next = NULL;
+    p->size = size;
+    p->queued = mono_ms();
+    memcpy(p->bytes, &len, sizeof(len));
+    memcpy(p->bytes + sizeof(len), bytes, n);
+    if (s->last) s->last->next = p;
+    else s->first = p;
+    s->last = p;
+    s->pending += size;
+    if (++s->packets == 1) flush_video(i);
+}
+
 void send_packet(int i, const void *bytes, size_t n) {
     if (!connected(i) || !n || n > MAX_PACKET) return;
+    if (i == FLIGHT_VIDEO || i == AI_VIDEO) {
+        queue_video(i, bytes, n);
+        return;
+    }
     uint32_t len = htonl(n);
     struct iovec vec[2] = {{&len,sizeof(len)}, {(void *)bytes,n}};
     struct msghdr msg = {.msg_iov = vec, .msg_iovlen = 2};
-    // TCP may accept a prefix only. Bound the wait so a lagging video link cannot hold control.
+    // Control messages use a separate socket and must not be dropped individually.
     int64_t end = mono_ms()+25;
     while (msg.msg_iovlen) {
         ssize_t sent = sendmsg(streams[i].fd, &msg, MSG_NOSIGNAL);
@@ -226,6 +295,7 @@ int serve(const char *host) {
                 if (s->fd < 0) open_channel(i, host);
             }
             fds[i] = (struct pollfd){s->fd, s->dialing ? POLLOUT : POLLIN, 0};
+            if (s->first) fds[i].events |= POLLOUT;
             fds[CHANNELS+i] = (struct pollfd){s->listener, POLLIN, 0};
         }
         fds[8] = (struct pollfd){wake_fd, POLLIN, 0};
@@ -242,7 +312,10 @@ int serve(const char *host) {
                     socklen_t len = sizeof(err);
                     if (getsockopt(s->fd, SOL_SOCKET, SO_ERROR, &err, &len) || err) disconnect(i);
                     else ready(i);
-                } else receive(i);
+                } else {
+                    if (fds[i].revents & (POLLIN | POLLERR | POLLHUP | POLLNVAL)) receive(i);
+                    if (s->first && (fds[i].revents & POLLOUT)) flush_video(i);
+                }
             }
             if (fds[CHANNELS+i].revents & POLLIN) {
                 int client = accept4(s->listener, NULL, NULL, SOCK_NONBLOCK|SOCK_CLOEXEC);
@@ -279,6 +352,7 @@ void halt(void) {
     for (int i=0; i<CHANNELS; i++) {
         if (streams[i].fd >= 0) close(streams[i].fd);
         if (streams[i].listener >= 0) close(streams[i].listener);
+        while (streams[i].first) pop_video(&streams[i]);
         free(streams[i].data);
     }
     drain();

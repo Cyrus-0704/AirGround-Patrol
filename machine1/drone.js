@@ -150,7 +150,7 @@ export class Drone {
         verticalSpeed:0, horizontalSpeed:0, boost:false, thrust:0, waypoint:0, homeLeg:false})
   }
 
-  control(msg) {
+  control(msg, preview=false) {
     const s = this.state
     if (s.mode==='LANDED' && (msg.cmd==='TAKE_CONTROL'||msg.cmd==='AUTO_PATROL')) s.flightSeconds=0
     switch (msg.cmd) {
@@ -158,17 +158,23 @@ export class Drone {
         this.stop()
         this.lease = msg.lease
         this.seq = -1
+        this.appliedSeq = -1
         this.lastMove = performance.now()
         s.mode = 'MANUAL'
         break
       case 'MANUAL_MOVE':
         if (s.mode !== 'MANUAL' || msg.lease !== this.lease || msg.seq <= this.seq) return
-        this.seq = msg.seq
+        // Apply local input immediately, but only an acknowledged move renews the watchdog.
+        if (!preview) {
+          this.seq = msg.seq
+          this.lastMove = performance.now()
+        }
+        if (msg.seq <= this.appliedSeq) return
+        this.appliedSeq = msg.seq
         this.keys = new Set(Array.isArray(msg.keys)?msg.keys:[])
         this.pad=msg.pad || null
         if(this.pad?.takeoff===true && s.altitude<=1.35 && Math.hypot(s.x-this.home[0],s.z-this.home[1])<=corridor.pad)
           s.takingOff=true
-        this.lastMove = performance.now()
         break
       case 'HOVER':
       case 'RELEASE_CONTROL':

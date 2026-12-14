@@ -52,7 +52,7 @@ static bool init(Stream *s, int w, int h, int fps) {
     enc->thread_count = 1;
     enc->gop_size = fps;
     enc->max_b_frames = 0;
-    enc->bit_rate = fps < 60 ? 1500000 : w == 1280 ? 6400000 : 2600000;
+    enc->bit_rate = fps < 60 ? (w == 640 ? 600000 : 1500000) : w == 1280 ? 6400000 : 2600000;
     enc->level = w == 1280 && fps > 30 ? 40 : 31;
     av_opt_set(enc->priv_data, "preset", "ultrafast", 0);
     av_opt_set(enc->priv_data, "tune", "zerolatency", 0);
