@@ -42,7 +42,10 @@ for(const [mission,plans] of Object.entries(routes)) for(const [i,route] of plan
   d.control({cmd:'TAKE_CONTROL',lease:9})
   // Cross the first waypoint under actual stick input, without the automatic pilot.
   s.yaw=Math.atan2(route[0][0]-s.x,s.z-route[0][1])*180/Math.PI
-  for(let k=1;k<1700 && s.waypoint===0;k++){
+  // Each aircraft now starts at its own station. Allow the full leg at 22 m/s
+  // plus five seconds for takeoff and acceleration.
+  const crossingTime=Math.hypot(route[0][0]-s.x,route[0][1]-s.z)/22+5
+  for(let k=1;k*.05<=crossingTime && s.waypoint===0;k++){
     d.control({cmd:'MANUAL_MOVE',lease:9,seq:k,keys:k<75?['Space','KeyW']:['KeyW']})
     d.lastMove=50*k
     d.step(.05,d.lastMove)

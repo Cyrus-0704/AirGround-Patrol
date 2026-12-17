@@ -15,4 +15,5 @@ if [[ ! -x .deps/vllm/bin/python ]]; then
     uv venv --python 3.12 --managed-python .deps/vllm
 fi
 uv pip install --python .deps/vllm/bin/python vllm==0.35.0 requests
+uv pip install --python .deps/vllm/bin/python --target .deps/screen --no-deps onnxruntime==1.23.2 flatbuffers
 .deps/vllm/bin/python -B scripts/fetch_model.py

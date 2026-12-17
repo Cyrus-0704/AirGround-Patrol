@@ -1,0 +1,95 @@
+{
+  "images": 948,
+  "pairs": 1140,
+  "threshold": {
+    "forest": 0.003,
+    "power": 0.1,
+    "slide": 0.03,
+    "wildlife": 0.01,
+    "rescue": 0.001
+  },
+  "p50_p95": [
+    6.24499999685213,
+    7.276609994005412
+  ],
+  "forest": {
+    "before": {
+      "hit": 43,
+      "positive": 44,
+      "top1": 27,
+      "dropped": 74,
+      "negative": 96
+    },
+    "after": {
+      "hit": 44,
+      "positive": 44,
+      "top1": 38,
+      "dropped": 64,
+      "negative": 96
+    }
+  },
+  "power": {
+    "before": {
+      "hit": 35,
+      "positive": 48,
+      "top1": 20,
+      "dropped": 85,
+      "negative": 96
+    },
+    "after": {
+      "hit": 48,
+      "positive": 48,
+      "top1": 44,
+      "dropped": 78,
+      "negative": 96
+    }
+  },
+  "slide": {
+    "before": {
+      "hit": 48,
+      "positive": 48,
+      "top1": 48,
+      "dropped": 95,
+      "negative": 96
+    },
+    "after": {
+      "hit": 48,
+      "positive": 48,
+      "top1": 48,
+      "dropped": 94,
+      "negative": 96
+    }
+  },
+  "wildlife": {
+    "before": {
+      "hit": 236,
+      "positive": 244,
+      "top1": 132,
+      "dropped": 223,
+      "negative": 336
+    },
+    "after": {
+      "hit": 243,
+      "positive": 244,
+      "top1": 215,
+      "dropped": 319,
+      "negative": 336
+    }
+  },
+  "rescue": {
+    "before": {
+      "hit": 35,
+      "positive": 36,
+      "top1": 29,
+      "dropped": 35,
+      "negative": 96
+    },
+    "after": {
+      "hit": 36,
+      "positive": 36,
+      "top1": 36,
+      "dropped": 77,
+      "negative": 96
+    }
+  }
+}

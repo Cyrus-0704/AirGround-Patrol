@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {pilot} from '../assets/control.js'
+import {pilot,middleRecenter} from '../assets/control.js'
 import {XboxPilot} from '../assets/gamepad.js'
 
 // No browser-specific shortcuts are sent to the operating system in this test.
@@ -28,6 +28,14 @@ for(const side of ['local','remote']){
   const grant={flight:true,owners:[side,'',''],leases:[9,0,0]}
   const none={flight:true,owners:['','',''],leases:[0,0,0]}
   pad.update(none)
+  const screen=new EventTarget()
+  middleRecenter(screen,()=>pad.command('CAMERA_ROTATE'))
+  for (const button of [0,1,2]) for (const type of ['mousedown','auxclick']) {
+    const e=Object.assign(new Event(type,{cancelable:true}),{button})
+    screen.dispatchEvent(e)
+    assert.equal(e.defaultPrevented,button===1)
+  }
+  assert.deepEqual(log.splice(0).map(m=>m.cmd),['CAMERA_ROTATE'])
   pad.command('TAKE_CONTROL')
   window.dispatchEvent(new Event('blur'))
   pad.update(grant)

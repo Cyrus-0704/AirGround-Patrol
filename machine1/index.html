@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
   <meta name="theme-color" content="#0b0c10">
   <title>林巡 · 飞行模拟台</title>
   <link rel="stylesheet" href="/machine1/flight.css">
@@ -12,13 +13,9 @@
   <header>
     <div class="brand"><svg aria-hidden="true" viewBox="0 0 44 44"><path fill="#54efc6" d="M2 32 19 4l5 8-12 20Z"/><path fill="#c5fff0" d="m17 32 11-18 14 23H28l-3-5h7l-4-7-7 12H2l3-5Z"/></svg><h1>林巡</h1><span>飞行模拟台</span></div>
     <nav aria-label="巡检环境">
-      <label class="mission"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 3 22 9 12 15ZM2 13l10 6 10-6M2 17l10 6 10-6"/></svg>
-        <select id="mission" aria-label="巡检任务">
-          <option value="forest">森林巡检</option>
-          <option value="power">电网巡检</option>
-          <option value="slide">泥石流灾后巡检</option>
-        </select>
-      </label>
+      <div class="mission" title="空地分区联巡 · 跟随选中设备"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 3 22 9 12 15ZM2 13l10 6 10-6M2 17l10 6 10-6"/></svg>
+        <span id="mission">森林巡检</span>
+      </div>
       <div class="weatherHost"></div>
     </nav>
     <div class="utilities">
@@ -39,20 +36,21 @@
       </div>
       <div class="wind"><svg aria-hidden="true" viewBox="0 0 24 24" id="windArrow"><path d="M12 2 20 21l-8-4-8 4Z"/></svg><span id="windAtCraft"></span></div>
       <div class="airspaceBar">
-        <button id="showGuide" class="layerToggle" type="button" aria-label="航道显示范围"></button>
-        <span id="airspace" title="手动飞行和悬停时，航道仅供参考。巡航和返航时显示航道余量及离地高度范围。"></span>
+        <button id="showGuide" class="layerToggle" type="button" aria-label="导航显示范围"></button>
+        <span id="airspace" title="自主搜索时显示当前行动和线索距离，返站时显示目的地。"></span>
       </div>
       <div class="perspective" id="views">
         <button data-view="chase" class="active">跟随</button>
-        <button data-view="first">机载</button>
+        <button id="first" data-view="first">机载</button>
         <button data-view="orbit">自由观察</button>
       </div>
+      <button id="rescueView" hidden aria-pressed="false"></button>
       <div id="reticle" hidden></div>
       <div id="waypointPin" hidden aria-hidden="true"><span></span></div>
       <div class="hud">
         <div class="nav-data" title="箭头相对当前视角，距离为无人机到目标的水平距离，方位角从正北顺时针计算"><svg aria-hidden="true" viewBox="0 0 24 24" id="routeArrow"><path d="M12 2 20 21l-8-4-8 4Z"/></svg><span id="navTarget">航点</span><strong id="navDistance">—</strong><span id="compassText"></span></div>
-        <span id="legend">拖动旋转视角，滚轮缩放</span>
-        <div class="hudMotion"><span>地速 <b id="groundSpeed">—</b> m/s</span><span>升降 <b id="vertical">—</b> m/s</span></div>
+        <span id="legend">拖动旋转 · 滚轮缩放 · 中键回正</span>
+        <div class="hudMotion"><span>地速 <b id="groundSpeed">—</b> m/s</span><span id="verticalMotion">升降 <b id="vertical">—</b> m/s</span></div>
       </div>
       <div class="loader" id="loading">正在构建林区地形…</div>
       <div class="notice" role="status" id="notice" hidden></div>
@@ -60,12 +58,25 @@
     </section>
     <aside>
       <section class="fleet">
-        <h2><svg viewBox="0 0 24 24"><path d="M9 10 5 6m10 4 4-4M9 14l-4 4m10-4 4 4M9 9h6v6H9zM2 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>机队状态 <span>3 架</span></h2>
+        <h2><svg viewBox="0 0 24 24"><path d="M9 10 5 6m10 4 4-4M9 14l-4 4m10-4 4 4M9 9h6v6H9zM2 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>空地联巡 <span id="fleetCount"></span></h2>
+        <div class="fleetFilters">
+          <select id="flightScope" aria-label="筛选列表和视频预览" title="筛选只改变设备列表和视频预览，不会切换驾驶权">
+            <option value="all">全部设备</option>
+            <option value="air">所有无人机</option>
+            <option value="ground">所有无人车</option>
+            <option value="forest">森林巡检</option>
+            <option value="power">电网巡检</option>
+            <option value="slide">泥石流巡检</option>
+            <option value="wildlife">动物巡检</option>
+            <option value="rescue">人员搜救</option>
+          </select>
+          <button id="locateCurrent" title="显示当前驾驶设备所在的列表和预览页">定位当前</button>
+        </div>
         <div id="fleet"></div>
         <button id="patrol" class="primary"><svg viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-3-7zM10 14 21 3"/></svg>全队自动巡航</button>
       </section>
       <section class="attitude">
-        <h2><svg viewBox="0 0 24 24"><path d="M3 15a9 9 0 1 1 18 0M2 19h20M6 13h3l3 2 3-2h3M12 6v2"/></svg>飞行姿态 <span id="cruiseLabel"></span></h2>
+        <h2><svg viewBox="0 0 24 24"><path d="M3 15a9 9 0 1 1 18 0M2 19h20M6 13h3l3 2 3-2h3M12 6v2"/></svg><b id="attitudeTitle">飞行姿态</b><span id="cruiseLabel"></span></h2>
         <div class="gaugebox"><canvas id="attitude" aria-label="飞行姿态仪"></canvas>
           <dl>
             <div><dt>海拔</dt><dd id="altitudeSea"></dd></div>
@@ -75,32 +86,32 @@
         </div>
       </section>
       <section class="readings">
-        <h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 5 16 3-8h4"/></svg>飞行数据 <span id="pilot">待命</span></h2>
+        <h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 5 16 3-8h4"/></svg><b id="dataTitle">飞行数据</b><span id="pilot">待命</span></h2>
         <dl>
-          <div><dt>离地高度</dt><dd><b id="altitude">--</b> m</dd></div>
-          <div><dt>飞行速度</dt><dd><b id="speed">--</b> m/s</dd></div>
+            <div><dt id="altitudeLabel">离地高度</dt><dd><b id="altitude">--</b> <span id="altitudeUnit">m</span></dd></div>
+            <div><dt id="speedLabel">飞行速度</dt><dd><b id="speed">--</b> m/s</dd></div>
           <div><dt>航向</dt><dd><b id="yaw">--</b> °</dd></div>
           <div><dt>云台俯角</dt><dd><b id="angle">--</b> °</dd></div>
         </dl>
         <div class="actions" id="actions">
           <button class="accent" data-cmd="TAKE_CONTROL" id="manual">手动驾驶</button>
-          <button data-cmd="AUTO_PATROL">自动巡航</button>
-          <button data-cmd="HOVER">悬停</button>
-          <button data-cmd="RETURN_HOME">返航</button>
+          <button id="auto" data-cmd="AUTO_PATROL">自动巡航</button>
+          <button id="hold" data-cmd="HOVER">悬停</button>
+          <button id="return" data-cmd="RETURN_HOME">返航</button>
         </div>
       </section>
     </aside>
     <section class="cameras">
       <div class="camera-head">
-        <h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg>机载视频 <span id="codec">初始化编码器</span></h2>
+        <h2><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg>空地视频 <span id="codec">初始化编码器</span></h2>
+        <div class="feedPages" aria-label="空地视频翻页">
+          <button id="prevPage" aria-label="上一页视频" title="上一页视频">‹</button>
+          <span id="feedPage" aria-live="polite"></span>
+          <button id="nextPage" aria-label="下一页视频" title="下一页视频">›</button>
+        </div>
         <span class="renderer">场景 <b id="fps">— FPS</b></span>
-        <label>传输规格
-          <select id="resolution" aria-label="视频传输规格">
-            <option value="720">1280 × 720 · 60+ FPS</option>
-            <option value="360">640 × 360 · 60+ FPS</option>
-            <option value="720-15">1280 × 720 · 15 FPS</option>
-            <option value="360-10" selected>640 × 360 · 10 FPS</option>
-          </select>
+        <label title="选中通道优先，其余通道通常每秒 2 帧，远程驾驶期间每 5 秒更新 1 帧">主通道上限
+          <select id="resolution" aria-label="主通道画质上限 · 与总控同步"></select>
         </label>
       </div>
       <div id="streams"></div>
@@ -109,16 +120,21 @@
   <dialog id="shortcuts">
     <h2>飞行操作<button id="close">关闭</button></h2>
     <div class="keylist">
-      <span>切换无人机</span><kbd>1 / 2 / 3</kbd>
+      <span>无人机 01–10</span><kbd>1–9 / 0</kbd>
+      <span>无人机 11–26</span><kbd>点选设备或预览</kbd>
+      <span>地面车 01–05</span><kbd>Shift + 1–5</kbd>
       <span>切换视角</span><kbd>V</kbd>
-      <span>前后 · 平移</span><kbd>W S / A D</kbd>
+      <span>前进 / 倒退</span><kbd>W / S</kbd>
+      <span>无人机平移 · 车转向</span><kbd>A / D</kbd>
       <span>旋转机身</span><kbd>Q / E</kbd>
+      <span>地面车制动</span><kbd>空格</kbd>
       <span>水平加速</span><kbd>按住 Shift</kbd>
       <span>上升 · 下降</span><kbd>空格 / Ctrl 或 C</kbd>
       <span>调整云台</span><kbd>← ↑ ↓ →</kbd>
-      <span>悬停 · 返航 · 巡航</span><kbd>H / R / P</kbd>
+      <span>视角回正</span><kbd>鼠标中键 / 右摇杆按下</kbd>
+      <span>悬停或停车 · 返站 · 巡航</span><kbd>H / R / P</kbd>
     </div>
-    <p>点击手动驾驶后允许全屏锁定飞行键。未锁定时请用 C 下降，避免 Ctrl + W 关闭标签页。按 Esc、切换无人机、失焦或断线时自动释放驾驶权。</p>
+    <p>点击手动驾驶后允许全屏锁定飞行键。未锁定时请用 C 下降，避免 Ctrl + W 关闭标签页。按 Esc、切换设备、失焦或断线时自动释放驾驶权。</p>
     <p class="credit">机型由 31415926 的《Drone》改制，采用 CC BY 4.0。<a href="/assets/nature/机模来源.txt" target="_blank" rel="noopener">原作与改动说明</a></p>
   </dialog>
   <script type="module" src="/machine1/flight.js"></script>

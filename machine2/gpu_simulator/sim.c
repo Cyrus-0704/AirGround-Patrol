@@ -27,7 +27,7 @@ typedef struct {
     double target_ms;
     unsigned fault_seed;
     int64_t last_tick;
-    int p95_count;
+    int64_t p95_count;
     int64_t p95;
     char last[240];
     Engine *live, *bench;
@@ -140,6 +140,42 @@ static void metrics(json_object *obj, const Engine *e, int64_t p95)
     decimal(obj, "schedule_ms", e->scheduler_ns / 1e6);
 }
 
+static void report_stage(json_object *obj, const char *name, const Stage *s)
+{
+    json_object *stage = json_object_new_object();
+    number(stage, "capacity", s->capacity);
+    number(stage, "running", s->running);
+    number(stage, "queued", s->queued);
+    number(stage, "completed", s->completed);
+    json_object_object_add(obj, name, stage);
+}
+
+static void report_pipeline(json_object *obj, const Simulator *s)
+{
+    const Engine *e = s->live;
+    const Pipeline *p = &e->pipeline;
+    json_object *flow = json_object_new_object();
+    json_object_object_add(flow, "active", json_object_new_boolean(p->sources != 0));
+    number(flow, "sources", p->sources);
+    number(flow, "frames", p->frames);
+    number(flow, "rate", p->sources ? VIRTUAL_STREAMS : 0);
+    number(flow, "submitted", p->submitted);
+    number(flow, "completed", p->write.completed);
+    number(flow, "dropped", p->dropped);
+    report_stage(flow, "read", &p->read);
+    report_stage(flow, "cpu", &p->cpu);
+    report_stage(flow, "write", &p->write);
+    number(flow, "read_bytes", p->read.bytes);
+    number(flow, "write_bytes", p->write.bytes);
+    number(flow, "gpu_submitted", p->cpu.completed);
+    number(flow, "gpu_completed", s->mode == SHADOW ? e->completed - p->shadow_completed : 0);
+    number(flow, "gpu_running", s->mode == SHADOW ? e->running - p->shadow_running : 0);
+    number(flow, "shadow_submitted", p->shadow_submitted);
+    number(flow, "shadow_completed", p->shadow_completed);
+    number(flow, "shadow_running", p->shadow_running);
+    json_object_object_add(obj, "pipeline", flow);
+}
+
 static void snapshot(Simulator *s)
 {
     const Engine *e = s->live;
@@ -151,6 +187,7 @@ static void snapshot(Simulator *s)
     string(obj, "type", "CLUSTER");
     string(obj, "mode", mode_names[s->mode]);
     metrics(obj, e, s->p95);
+    report_pipeline(obj, s);
     number(obj, "total", e->size);
     number(obj, "running", e->running);
     number(obj, "failed", e->failed);
@@ -313,6 +350,12 @@ static bool receive(Simulator *s)
     if (!strcmp(type, "SIM")) {
         if (!command(s, obj)) notice(s, "请核对仿真模式和操作参数");
         snapshot(s);
+    } else if (!strcmp(type, "SHADOW_FRAME") && s->mode == SHADOW) {
+        bool was_active = s->live->pipeline.sources != 0;
+        if (!engine_frame(s->live, integer(obj, "id"), integer(obj, "bytes"), monotonic_ns()/1000000))
+            notice(s, "巡检视频源或帧大小无效");
+        else if (!was_active)
+            snprintf(s->last, sizeof s->last, "收到图传 · 已启动 %d 路虚拟巡检", VIRTUAL_STREAMS);
     } else if (!strcmp(type, "SHADOW_TASK") && s->mode == SHADOW) {
         double duration = json_object_get_double(json_object_object_get(obj, "ms"));
         int ms = isfinite(duration) && duration >= 1 && duration <= 600000 ? (int)duration : -1;
@@ -338,6 +381,11 @@ int sim_main(int fd)
         int64_t now = monotonic_ns();
         s.target_ms += s.speed * ((now - s.last_tick) / 1e6);
         s.last_tick = now;
+        if (s.mode == SHADOW && s.live->pipeline.sources) {
+            engine_expire(s.live, now / 1000000);
+            if (!s.live->pipeline.sources)
+                snprintf(s.last, sizeof s.last, "图传已中断 · 停止生成新任务，处理余下队列");
+        }
         if (s.mode != REAL && !engine_advance(s.live, (int64_t)s.target_ms, 4000)) {
             notice(&s, "仿真内存不足，已停止实验");
             reset_run(&s, SHADOW, 0);
@@ -347,7 +395,10 @@ int sim_main(int fd)
             snapshot(&s);
             next_update = now + 500000000;
         }
-        int rc = poll(&channel, 1, s.bench ? 1 : 30);
+        int timeout = s.bench ? 1 : 30;
+        if (s.mode != REAL && !engine_finished(s.live) && s.live->now < (int64_t)s.target_ms)
+            timeout = 0;
+        int rc = poll(&channel, 1, timeout);
         if (rc < 0) {
             if (errno == EINTR) continue;
             code = 1;
@@ -410,8 +461,8 @@ int sim_load(void)
     engine_init(e, GPUS, 100000, TOPOLOGY_AWARE);
     bool ok = engine_advance(e, 10000000, 300000) && engine_finished(e) && consistent(e);
     if (ok)
-        printf("{\"count\":%d,\"schedule_ms\":%.3f,\"wall_ms\":%.3f}\n",
-               e->completed, e->scheduler_ns / 1e6, (monotonic_ns() - start) / 1e6);
+        printf("{\"count\":%lld,\"schedule_ms\":%.3f,\"wall_ms\":%.3f}\n",
+               (long long)e->completed, e->scheduler_ns / 1e6, (monotonic_ns() - start) / 1e6);
     engine_clear(e);
     free(e);
     return ok ? 0 : 1;
@@ -441,8 +492,8 @@ int sim_test(void)
         if (!engine_advance(e, 10000000, 200000) || !consistent(e) ||
             !engine_finished(e) || e->completed != BENCH_COUNT) goto done;
         int64_t wait = e->wait_ms, duration = e->now, busy = e->busy_ms;
-        printf("%d,%s,%d,%.3f,%lld,%.3f,%.3f,%.3f\n", size, policy_names[p],
-               e->completed, average_wait(e), (long long)engine_p95(e), utilization(e),
+        printf("%d,%s,%lld,%.3f,%lld,%.3f,%.3f,%.3f\n", size, policy_names[p],
+               (long long)e->completed, average_wait(e), (long long)engine_p95(e), utilization(e),
                throughput(e), e->scheduler_ns / 1e6);
         engine_init(e, size, BENCH_COUNT, p);
         for (int t = 0; !engine_finished(e) && t < 10000000; t += 1000)
@@ -453,8 +504,8 @@ int sim_test(void)
     fprintf(stderr, "PASS 4 policies x 3 scales, identical results across timer granularity\n");
     rc = 0;
 done:
-    if (rc) fprintf(stderr, "FAIL simulator policy=%s size=%d done=%d\n",
-                    policy_names[e->policy], e->size, e->completed);
+    if (rc) fprintf(stderr, "FAIL simulator policy=%s size=%d done=%lld\n",
+                    policy_names[e->policy], e->size, (long long)e->completed);
     engine_clear(e);
     free(e);
     return rc;

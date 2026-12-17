@@ -19,13 +19,14 @@
 int sim_socket = -1;
 static pid_t simulator;
 static char mode[16]="SHADOW", policy[40]="round_robin";
-static int64_t next_sample[3], last_seen[3], last_report, urgent_until[3];
+static int64_t next_sample[FLEET_SIZE], last_seen[FLEET_SIZE], last_report, urgent_until[FLEET_SIZE];
 static int successes,failed,skipped,latency[128],total_gpu=10000,running_gpu,failed_gpu;
 static double estimate_ms=1000;
 static pthread_t monitor;
 static atomic_bool exiting;
 static atomic_int vram=-1, utilization=-1;
 static long long latency_sum;
+static int filtered,forwarded,fallback,direct;
 
 static void *read_gpu(void *unused) {
     (void)unused;
@@ -101,9 +102,21 @@ void sample_frame(Json *header,const unsigned char *payload,size_t n) {
     int id=number(header,"uav_id"), i=id-1;
     int64_t now=mono_ms();
     last_seen[i]=now;
+    // Drive the virtual source pool directly from arriving IDRs, even when
+    // YOLO later saves the real visual-language model a call.
+    static int64_t sample_clock[FLEET_SIZE];
+    if (!strcmp(mode,"SHADOW") && now-sample_clock[i]>=900) {
+        Json *frame=json_object_new_object();
+        setstr(frame,"type","SHADOW_FRAME");
+        setnum(frame,"id",id);
+        setnum(frame,"bytes",n);
+        send_sim(frame);
+        json_object_put(frame);
+        sample_clock[i]=now;
+    }
     bool manual=number(header,"capture")!=0;
     bool simulation=!strcmp(mode,"SIMULATION");
-    if (!manual && (simulation || now<next_sample[i])) return;
+    if (!manual && (simulation || number(header,"parked") || now<next_sample[i])) return;
     char task_id[128];
     snprintf(task_id,sizeof(task_id),"%.64s-U%d-F%d",strfield(header,"run_id"),id,number(header,"frame_id"));
     setstr(header,"type","AI");
@@ -120,7 +133,7 @@ void sample_frame(Json *header,const unsigned char *payload,size_t n) {
     }
     model_progress(header,"sampled",NULL);
     bool urgent=now<urgent_until[i];
-    int interval=fmax(5000.0,ceil(3.0*estimate_ms/(700*model_limit()))*1000);
+    int interval=fmax(5000.0,ceil(FLEET_SIZE*estimate_ms/(700*model_limit()))*1000);
     if (urgent && !model_pending()) interval/=2;
     next_sample[i]=now+interval;
     int w=number(header,"width"), h=number(header,"height");
@@ -145,19 +158,78 @@ void sample_frame(Json *header,const unsigned char *payload,size_t n) {
         return;
     }
     int priority=manual?0:urgent?1:3;
-    if (!strcmp(mode,"SHADOW")) {
-        Json *shadow=json_object_new_object();
-        setstr(shadow,"type","SHADOW_TASK");
-        setstr(shadow,"task_id",task_id);
-        setnum(shadow,"priority",priority);
-        setnum(shadow,"ms",fmax(1,round(estimate_ms)));
-        setnum(shadow,"bytes",strlen(b64)*3/4);
-        send_sim(shadow);
-        json_object_put(shadow);
-    }
     setstr(task,"image",b64);
     free(b64);
     model_submit(task,priority);
+}
+
+// Keep recent sightings on the network thread. The first frame owns the
+// photograph and the text, even when a second camera observes the same event.
+typedef struct {
+    char run[80],event[24],task[128];
+    int64_t last;
+    int epoch;
+    double x,z;
+} Incident;
+static Incident recent[128];
+static unsigned next_incident;
+
+static bool alert_location(Json *frame,double *x,double *z,bool *located) {
+    Json *point=json_object_object_get(frame,"contact");
+    *located=json_object_is_type(point,json_type_array) && json_object_array_length(point)==2;
+    if (!*located) point=json_object_object_get(frame,"position");
+    if (!json_object_is_type(point,json_type_array) || json_object_array_length(point)<(*located?2u:3u))
+        return false;
+    Json *a=json_object_array_get_idx(point,0), *b=json_object_array_get_idx(point,*located?1:2);
+    if (!(json_object_is_type(a,json_type_double)||json_object_is_type(a,json_type_int)) ||
+        !(json_object_is_type(b,json_type_double)||json_object_is_type(b,json_type_int))) return false;
+    *x=json_object_get_double(a);
+    *z=json_object_get_double(b);
+    return isfinite(*x) && isfinite(*z) && fabs(*x)<100000 && fabs(*z)<100000;
+}
+
+static void report_incident(Json *j) {
+    const char *event=strfield(j,"event"),*run=strfield(j,"run_id");
+    if (!strcmp(event,"unknown") || !strcmp(strfield(j,"priority"),"P3") ||
+        !strcmp(mode,"SIMULATION") || !*strfield(j,"image") || !*run) return;
+    bool sighting;
+    double x,z;
+    if (!alert_location(j,&x,&z,&sighting)) return;
+    int64_t now=mono_ms();
+    int fire=(!strcmp(event,"fire") || !strcmp(event,"both")) ? number(j,"fire_epoch") : 0;
+    const char *kind=fire?"fire":event;
+    Incident *match=NULL;
+    double nearest=85;
+    for (size_t i=0;i<sizeof recent/sizeof *recent;i++) {
+        Incident *r=&recent[i];
+        if (strcmp(r->run,run) || strcmp(r->event,kind)) continue;
+        double d=hypot(r->x-x,r->z-z);
+        // Cooling smoke can still look like a flame to the verifier. A new
+        // positive epoch always gets a fresh incident, regardless of proximity.
+        if (r->epoch!=fire && (fire || !sighting || d>=nearest || now-r->last>=75000)) continue;
+        if (fire || (now-r->last<75000 && d<nearest)) {match=r;nearest=d;}
+    }
+    bool first=match==NULL;
+    if (first) {
+        match=&recent[next_incident++ % (sizeof recent/sizeof *recent)];
+        snprintf(match->run,sizeof match->run,"%s",run);
+        snprintf(match->event,sizeof match->event,"%s",kind);
+        snprintf(match->task,sizeof match->task,"%s",strfield(j,"task_id"));
+        match->epoch=fire;
+    }
+    match->last=now;
+    match->x=x;
+    match->z=z;
+    setstr(j,"incident_id",match->task);
+    setstr(j,"location_source",sighting?"sighting":"camera");
+    Json *position=json_object_new_array();
+    json_object_array_add(position,json_object_new_double(x));
+    json_object_array_add(position,json_object_new_double(z));
+    json_object_object_add(j,"incident_point",position);
+    // Local tangent-plane approximation. (0,0) is a fictional origin, not live GNSS.
+    json_object_object_add(j,"latitude",json_object_new_double(30.6-z/111320.0));
+    json_object_object_add(j,"longitude",json_object_new_double(104.0+x/(111320.0*cos(30.6*M_PI/180))));
+    if (first) model_describe(j);
 }
 
 void compute_event(int source, Json *j) {
@@ -174,16 +246,38 @@ void compute_event(int source, Json *j) {
         failed_gpu=number(j,"failed");
         running_gpu=number(j,"running");
     }
-    if (source==RESULT && is(j,"AI_PROGRESS") && !strcmp(strfield(j,"stage"),"skipped"))
-        ++skipped;
+    if (source==RESULT && is(j,"AI_PROGRESS")) {
+        const char *stage=strfield(j,"stage");
+        if (!strcmp(stage,"skipped")) ++skipped;
+        if (!strcmp(stage,"inferencing")) {
+            const char *route=strfield(j,"route");
+            if (!strcmp(route,"manual")) ++direct;
+            else if (!strcmp(route,"candidate")) ++forwarded;
+            else ++fallback;
+            // Only requests actually admitted to Qwen consume simulated inference capacity.
+            if (!strcmp(mode,"SHADOW") && !strcmp(strfield(j,"mode"),"SHADOW")) {
+                Json *shadow=json_object_new_object();
+                setstr(shadow,"type","SHADOW_TASK");
+                setstr(shadow,"task_id",strfield(j,"task_id"));
+                int i=number(j,"id")-1;
+                setnum(shadow,"priority",number(j,"manual")?0:mono_ms()<urgent_until[i]?1:3);
+                setnum(shadow,"ms",fmax(1,round(estimate_ms)));
+                setnum(shadow,"bytes",number(j,"bytes"));
+                send_sim(shadow);
+                json_object_put(shadow);
+            }
+        }
+    }
     if (source==RESULT && is(j,"AI")) {
         int i=number(j,"id")-1;
         int ms=number(j,"ms");
-        if (!*strfield(j,"error")) {
+        if (!strcmp(strfield(j,"route"),"filtered")) ++filtered;
+        else if (!*strfield(j,"error")) {
+            report_incident(j);
             latency[successes++ % 128]=ms;
             latency_sum+=ms;
             estimate_ms=successes==1 ? ms : 0.8*estimate_ms+0.2*ms;
-            if (i>=0 && i<3 && (!strcmp(strfield(j,"priority"),"P0") || !strcmp(strfield(j,"priority"),"P1"))) {
+            if (i>=0 && i<FLEET_SIZE && (!strcmp(strfield(j,"priority"),"P0") || !strcmp(strfield(j,"priority"),"P1"))) {
                 urgent_until[i]=mono_ms()+15000;
                 next_sample[i]=mono_ms()+fmax(2000,2*estimate_ms);
             }
@@ -202,7 +296,7 @@ void compute_tick(void) {
     if (now-last_report<1000) return;
     last_report=now;
     int streams=0;
-    for (int i=0;i<3;i++) if (now-last_seen[i]<3500 && last_seen[i]) streams++;
+    for (int i=0;i<FLEET_SIZE;i++) if (now-last_seen[i]<6000 && last_seen[i]) streams++;
     Json *stats=json_object_new_object();
     setstr(stats,"type","MODEL");
     model_stats(stats);
@@ -211,11 +305,16 @@ void compute_tick(void) {
     json_object_object_add(stats,"enabled",json_object_new_boolean(enabled));
     if (enabled) {
         Json *remaining=json_object_new_array();
-        for (int i=0;i<3;i++)
+        for (int i=0;i<FLEET_SIZE;i++)
             json_object_array_add(remaining,json_object_new_int64(next_sample[i]>now ? next_sample[i]-now : 0));
         json_object_object_add(stats,"next_sample_ms",remaining);
     }
     setnum(stats,"skipped",skipped);
+    setnum(stats,"screened",filtered+forwarded);
+    setnum(stats,"filtered",filtered);
+    setnum(stats,"forwarded",forwarded);
+    setnum(stats,"fallback",fallback);
+    setnum(stats,"direct",direct);
     setnum(stats,"success",successes);
     setnum(stats,"failed",failed);
     setnum(stats,"streams",streams);
@@ -229,9 +328,9 @@ void compute_tick(void) {
         setnum(stats,"mean_ms",latency_sum/successes);
     }
     send_json(AI_CTRL,stats);
-    printf("[COMPUTE] %s  GPU %d MiB %d%%  streams %d/3  queue %d  OK %d failed %d  "
+    printf("[COMPUTE] %s  GPU %d MiB %d%%  streams %d/%d  YOLO skipped %d  Qwen %d  queue %d  OK %d failed %d  "
            "| %s %s running %d idle %d offline %d\n",number(stats,"online")?"ONLINE":"OFFLINE",
-           vram,utilization,streams,model_pending(),successes,failed,mode,policy,
+           vram,utilization,streams,FLEET_SIZE,filtered,forwarded+fallback+direct,model_pending(),successes,failed,mode,policy,
            running_gpu,total_gpu-running_gpu-failed_gpu,failed_gpu);
     json_object_put(stats);
     static struct stat previous;
@@ -243,7 +342,7 @@ void compute_tick(void) {
         if (report && is(report,"BENCH_AI")) {
             const char *sources[]={"results/scenarios.json","results/batches.json","results/holdout.json"};
             const char *labels[]={"scenarios","batching","holdout"};
-            for (int i=0;i<3;i++) {
+            for (size_t i=0;i<sizeof sources/sizeof *sources;i++) {
                 struct stat info;
                 if (stat(sources[i],&info) || info.st_size>64000) continue;
                 Json *data=json_object_from_file(sources[i]);
@@ -272,7 +371,7 @@ void compute_start(void) {
     close(pair[1]);
     sim_socket=pair[0];
     model_start();
-    for (int i=0;i<3;i++) next_sample[i]=mono_ms()+(i/model_limit())*1600;
+    for (int i=0;i<FLEET_SIZE;i++) next_sample[i]=mono_ms()+i*5000/FLEET_SIZE;
     if (pthread_create(&monitor,NULL,read_gpu,NULL)) { perror("monitor"); exit(1); }
 }
 void compute_stop(void) {

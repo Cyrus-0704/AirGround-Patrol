@@ -1,6 +1,10 @@
 import * as T from '/assets/three.module.js';
 import {height,halfExtent,towers,villages,riverX,riverWidth,lakes,waterLevel,routeTarget,targetLabel,patrolHeight} from '/assets/terrain.js';
-import {corridorMesh} from '/assets/airspace.js';
+import {corridorMesh,rescueBoundary} from '/assets/airspace.js';
+import {drone} from './ui.js';
+import {bases,damagedTower,towerPoint,restingAngle} from '/assets/tower.js';
+import {stationLabel} from '/assets/stations.js';
+import {drawNavigation,fixedLane,paired,showRescue} from './navigation.js';
 
 const stretch=1.85;
 const size=2*halfExtent;
@@ -163,7 +167,9 @@ function reliefMesh(scene,model) {
       new T.LineBasicMaterial({color,transparent:true,opacity:.7})));
   }
   // Small structures are instanced. An individual tower remains visible at route zoom.
-  const buildings=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),villages.length*7+towers.length+1);
+  const aprons=model.stations?.filter(site=>site.size) || [];
+  const buildings=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),
+    villages.length*7+towers.length+1+(aprons.length||1));
   const dummy=new T.Object3D();
   let count=0;
   function draw(x,z,w,d,h,color) {
@@ -176,13 +182,36 @@ function reliefMesh(scene,model) {
   for(const v of villages) {
     for(const [x,z] of [[-32,-22],[0,-25],[30,-23],[-31,9],[0,3],[29,12],[6,35]]) draw(v.x+x,v.z+z,20,17,23,'#edd5a3');
   }
-  for(const [x,z] of towers) draw(x,z,10,10,40*stretch,'#d7c098');
-  draw(model.base[0],model.base[1],65,46,13,'#d7f6ee');
+  for (const [i,[x,z]] of towers.entries())if(i!==damagedTower)draw(x,z,10,10,40*stretch,'#d7c098');
+  const slot=count;
+  const [tx,ty,tz]=bases[damagedTower];
+  draw(tx,tz,10,10,8*stretch,'#d7c098');
+  draw(tx,tz,5,5,32*stretch,'#d7c098');
+  if(aprons.length)for(const {x,z,size} of aprons)draw(x,z,size[0],size[1],2,'#d7f6ee');
+  else draw(model.base[0],model.base[1],65,46,13,'#d7f6ee');
   scene.add(buildings,new T.AmbientLight('#d4e4e8',1.7));
   const light=new T.DirectionalLight('#fff2d8',2.2);
   light.position.set(-700,900,450);
   scene.add(light);
-  return {fitPoints,update(next) {
+  let previousAngle;
+  function tower(angle=0) {
+    if(previousAngle===angle)return;
+    previousAngle=angle;
+    const a=clamp(angle,0,restingAngle);
+    const project=([x,y,z])=>pt(x,y*stretch,z);
+    const joint=project(towerPoint(a,0,8)), tip=project(towerPoint(a,0,40));
+    function segment(index,from,to,width) {
+      dummy.position.lerpVectors(from,to,.5);
+      dummy.scale.set(width,from.distanceTo(to),width);
+      dummy.quaternion.setFromUnitVectors(pt(0,1,0),to.clone().sub(from).normalize());
+      dummy.updateMatrix();
+      buildings.setMatrixAt(index,dummy.matrix);
+    }
+    segment(slot,pt(tx,ty*stretch,tz),joint,8);
+    segment(slot+1,joint,tip,4.5);
+    buildings.instanceMatrix.needsUpdate=true;
+  }
+  return {fitPoints,tower,update(next) {
     const old=terrain.uniforms.chart.value;
     terrain.uniforms.chart.value=cartography(next);
     old.dispose();
@@ -208,28 +237,48 @@ function legacyRoute(route,home,color) {
   return line;
 }
 
-function plans(scene,colors) {
+function plans(scene,colors,redraw) {
   const layers=new Map();
+  let rescue;
   return (model,planes,selected,showRoute,custom)=>{
+    if(rescue && rescue.userData.zone!==model.rescueZone) {
+      scene.remove(rescue);
+      rescue.userData.dispose();
+      rescue=null;
+    }
+    const visible=showRescue(model,showRoute);
+    if(visible && !rescue) {
+      rescue=rescueBoundary(model.rescueZone,stretch);
+      scene.add(rescue);
+    }
+    if(rescue)rescue.visible=!!visible;
+    const transferOf=i=>{
+      const plane=planes.find(p=>p.id===i+1);
+      return plane?.navigation || plane?.pad || plane?.reentry?null:plane?.corridor;
+    };
     for (const [i,g] of layers) {
-      const transfer=planes.find(p=>p.id===i+1)?.corridor?.transfer;
-      if(g.userData.plan!==model.routes[i] || String(transfer||'')!==g.userData.entry) {
+      const {transfer,entry=0}=transferOf(i)||{};
+      if(g.userData.plan!==model.routes[i] || String(transfer||'')!==g.userData.transfer || entry!==g.userData.entry) {
         scene.remove(g);
         g.userData.dispose();
         layers.delete(i);
       } else g.visible=showRoute(i);
     }
+    let built=false;
     model.routes.forEach((route,i)=>{
-      if(!showRoute(i)) return;
+      if(!showRoute(i) || !fixedLane(model,i)) return;
       if(!layers.has(i)) {
+        if(built) {redraw();return;}
         const origin=model.homes?.[i]||model.base;
-        const transfer=planes.find(p=>p.id===i+1)?.corridor?.transfer;
-        const group=model.corridor ? corridorMesh(route,origin,colors[i],stretch,transfer,model.corridor)
+        const {transfer,entry=0}=transferOf(i)||{};
+        const group=model.corridor ? corridorMesh(route,origin,colors[i],stretch,transfer,model.corridor,entry)
           : legacyRoute(route,origin,colors[i]);
         group.userData.plan=route;
-        group.userData.entry=String(transfer||'');
+        group.userData.transfer=String(transfer||'');
+        group.userData.entry=entry;
         scene.add(group);
         layers.set(i,group);
+        built=true;
       }
       layers.get(i).userData.highlight(custom || i+1===selected);
     });
@@ -262,13 +311,17 @@ function annotations(canvas,colors) {
     ctx.lineWidth=width;
     ctx.stroke();
   }
-  function label(x,y,title,color,id=0,emphasis=false) {
+  function label(x,y,title,color,id=0,emphasis=false,extend=false) {
     if(!inside([x,y])) return;
     ctx.font=(emphasis?'700 ':'600 ')+(emphasis?'12':'11')+'px "Segoe UI","Microsoft YaHei UI",sans-serif';
     const width=Math.ceil(ctx.measureText(title).width)+16;
     const dy=id?20:10;
-    for(const [dx,offset] of [[dy,-19],[-width-dy,-15],[dy,12],[-width-dy,14],[dy,-45],[-width-dy,-41],
-      [dy,37],[-width-dy,40],[dy,-71],[-width-dy,-71],[dy,62],[-width-dy,65]]) {
+    const slots=[[dy,-19],[-width-dy,-15],[dy,12],[-width-dy,14],[dy,-45],[-width-dy,-41],
+      [dy,37],[-width-dy,40],[dy,-71],[-width-dy,-71],[dy,62],[-width-dy,65]]
+    // At valley scale a full formation can occupy all short leader positions.
+    if(extend)for(const x of [65,125,185])for(const y of [-10,-36,16,-62,42])
+      slots.push([x,y],[-width-x,y])
+    for(const [dx,offset] of slots) {
       const left=x+dx,top=y+offset,right=left+width,bottom=top+21;
       if(left<5 || right>w-5 || top<4 || bottom>h-5) continue;
       if(occupied.some(([a,b,c,d])=>right+3>a && left<c+3 && bottom+2>b && top<d+2)) continue;
@@ -317,7 +370,8 @@ function annotations(canvas,colors) {
     } else ctx.scale(.8,.8);
     ctx.rotate(Math.atan2(head[1]-y,head[0]-x)+Math.PI/2);
     ctx.beginPath();
-    ctx.moveTo(0,-13);ctx.lineTo(9,10);ctx.lineTo(0,6);ctx.lineTo(-9,10);ctx.closePath();
+    if(p.ground) ctx.roundRect(-7,-10,14,20,3);
+    else {ctx.moveTo(0,-13);ctx.lineTo(9,10);ctx.lineTo(0,6);ctx.lineTo(-9,10);ctx.closePath();}
     ctx.fillStyle=tint;
     ctx.fill();
     ctx.strokeStyle='#081317';
@@ -326,7 +380,7 @@ function annotations(canvas,colors) {
     ctx.restore();
     targets.push({id:p.id,left:x-13,top:y-13,right:x+13,bottom:y+13});
   }
-  function arrows(route,color,altitude,active) {
+  function arrows(route,color,altitude,active,twoWay) {
     const step=active ? 69 : 109;
     for(let j=0;j<route.length;j++) {
       const [x,z]=route[j],[u,v]=route[(j+1)%route.length];
@@ -336,7 +390,7 @@ function annotations(canvas,colors) {
       const repeat=Math.floor(Math.hypot(dx,dy)/step);
       if(!repeat) continue;
       for(let k=0;k<repeat;k++) {
-        const t=(k+.5)/repeat;
+        const t=(k+(twoWay ? .25 : .5))/repeat;
         const a=x+(u-x)*t,b=z+(v-z)*t;
         const pos=project(a,ground(a,b)+altitude,b);
         if(!inside(pos,5)) continue;
@@ -364,9 +418,18 @@ function annotations(canvas,colors) {
     ctx.textBaseline='middle';
     ctx.lineJoin=ctx.lineCap='round';
     occupied.length=targets.length=0;
-    occupied.push([0,0,Math.min(382,w*.68),57],[w-160,0,w,64],[0,h-84,299,h],[w-60,h-229,w,h]);
+    occupied.push([0,0,Math.min(382,w*.68),57],[w-160,0,w,64],[0,h-84,299,h],
+      [0,h-59,w>650?480:335,h],[w-60,h-229,w,h]);
+    const pads=model.stations || [{x:model.base[0],z:model.base[1],name:'起降平台'}];
+    const garages=model.roverStations || [];
+    for (const {x,z} of [...pads,...garages]) {
+      const [a,b]=project(x,ground(x,z)+3,z);
+      occupied.push([a-8,b-8,a+8,b+8]);
+    }
     const linesAt=model.corridor ? (model.corridor.floor+model.corridor.ceiling)*.5*stretch : 14;
-    model.routes.forEach((route,i)=>{if(showRoute(i)) arrows(route,colors[i],linesAt,i===selected-1);});
+    model.routes.forEach((route,i)=>{
+      if(showRoute(i) && fixedLane(model,i))arrows(route,colors[i],linesAt,i===selected-1,paired(model,i,showRoute));
+    });
     trails.forEach((path,i)=>{
       if(path.length<2) return;
       ctx.beginPath();
@@ -381,44 +444,66 @@ function annotations(canvas,colors) {
       disc(...pos,9,'#fb813137','#ff964e96');
       disc(...pos,4,'#ff8b37','#fff0e0');
     }
-    const [bx,bz]=model.base;
-    const pad=project(bx,ground(bx,bz)+11,bz);
-    disc(...pad,6,'#0c151b','#e7f4ff');
     const sorted=[...planes].sort((a,b)=>(a.id===selected)-(b.id===selected));
     for(const p of sorted) {
       const [x,y]=project(p.x,p.y*stretch,p.z);
       occupied.push([x-14,y-14,x+14,y+14]);
     }
+    drawNavigation(ctx,state,(x,z,y)=>project(x,y==null?ground(x,z)+2:y*stretch,z),occupied,
+      (pos,title,tint)=>label(...pos,title,tint,0,true));
     for(const p of sorted.reverse()) {
       const selectedPlane=p.id===selected;
-      const suffix=selectedPlane && p.corridor?.warning?' · '+p.corridor.warning:'';
-      label(...project(p.x,p.y*stretch,p.z),'UAV-0'+p.id+suffix,
+      const suffix=fixedLane(model,p.id-1) && !p.navigation && selectedPlane && p.corridor?.warning?' · '+p.corridor.warning:'';
+      label(...project(p.x,p.y*stretch,p.z),drone(p.id)+suffix,
         suffix?'#ffbf71':colors[p.id-1],p.id,selectedPlane);
     }
     const active=planes.find(p=>p.id===selected);
-    const goal=active && showRoute(selected-1) && routeTarget(active,model.routes[selected-1]);
+    const goal=active && !active.navigation && fixedLane(model,selected-1) && showRoute(selected-1) && active.mode!=='SWAP' && routeTarget(active,model.routes[selected-1]);
     if(goal) {
       const [x,z]=goal;
       const tint=colors[selected-1];
-      const pos=project(x,ground(x,z)+(active.homeLeg?1.1:patrolHeight(selected))*stretch,z);
+      const pos=project(x,ground(x,z)+(active.pad || active.homeLeg?1.1:patrolHeight(selected))*stretch,z);
+      if(active.reentry || active.mode==='DIVERT') {
+        ctx.setLineDash([5,4]);
+        line(project(active.x,active.y*stretch,active.z),pos,tint,2);
+        ctx.setLineDash([]);
+      }
       disc(...pos,6,'#08151e',tint);
       disc(...pos,2,'#fff');
       label(...pos,targetLabel(active),tint,0,true);
     }
+    function station(site,rover) {
+      const {x,z,name}=site;
+      const pos=project(x,ground(x,z)+3,z),tint=rover?'#ffdb91':'#c0fff1';
+      disc(...pos,7,'#102328',tint);
+      ctx.font='bold 10px Consolas';
+      ctx.fillStyle=tint;
+      ctx.fillText(rover?'G':'H',pos[0]-3,pos[1]+.5);
+      const title=stationLabel(site,planes,selected,state.magnification>=2.5);
+      if(name!==active?.station || !goal)label(...pos,title,tint,0,false,title!==name);
+    }
+    for(const site of pads) station(site,false);
+    for(const site of garages) station(site,true);
     for(const p of sorted.reverse()) aircraft(p,p.id===selected);
+    if(showRescue(model,showRoute)) {
+      const {west,north,ceiling,name}=model.rescueZone;
+      label(...project(west,ground(west,north)+ceiling*stretch,north),name,'#cdeef6');
+    }
     model.routes.forEach((route,i)=>{
-      if(!showRoute(i)) return;
+      if(!showRoute(i) || !fixedLane(model,i)) return;
+      const both=paired(model,i,showRoute);
+      if(both && selected!==i+1 && (i%2 || selected===i+2)) return;
       const [x,z]=route.reduce((a,b)=>Math.hypot(...a)>Math.hypot(...b)?a:b);
-      label(...project(x,ground(x,z)+linesAt,z),'航线 0'+(i+1),colors[i]);
+      label(...project(x,ground(x,z)+linesAt,z),'航线 '+String(i+1).padStart(2,'0'),colors[i]);
     });
-    label(...pad,'起降平台','#d2e6e8');
     for(const site of [{name:'云杉湖',x:riverX(454),z:454},...lakes]) {
       label(...project(site.x,waterLevel*stretch,site.z),site.name,'#a1e6fa');
     }
-    if(model.mission==='slide' || state.magnification>2) {
+    const mission=active?.mission || model.mission;
+    if(mission==='slide' || state.magnification>2) {
       for(const v of villages) label(...project(v.x,ground(v.x,v.z)+21,v.z),v.name,'#f9d596');
     }
-    if(model.mission==='power') towers.forEach(([x,z],i)=>{
+    if(mission==='power') towers.forEach(([x,z],i)=>{
       if(i%6===0) label(...project(x,ground(x,z)+40*stretch,z),'T'+String(i+1).padStart(2,'0'),'#ffda86');
     });
   }
@@ -440,13 +525,15 @@ export function createTerrain(canvas,marks,actions) {
   const scene=new T.Scene();
   const camera=new T.OrthographicCamera(-1,1,1,-1,1,30000);
   const overlay=annotations(marks,actions.colors);
-  const airways=plans(scene,actions.colors);
+  const airways=plans(scene,actions.colors,actions.redraw);
   const pivot=pt(0,0,0);
   const cameraAxis=pt(0,0,1);
   const viewProjection=new T.Matrix4();
   let land,previousModel,azimuth,elevation,magnification,scale=1;
   let w=0,h=0,drag=null,pan=false,orientation='',fit,mid;
+  let area=null;
   function reset() {
+    area=null;
     azimuth=.26;
     elevation=.59;
     magnification=1;
@@ -479,6 +566,24 @@ export function createTerrain(canvas,marks,actions) {
       mid=(top+low)*.5;
       orientation=key;
     }
+    if(area && !state.target) {
+      // Fit in the current rotated camera axes, including relief and the top rail.
+      const xs=[],ys=[];
+      for(const [x,z] of area) {
+        xs.push(x*b-z*a);
+        const y=ground(x,z)*d-c*(a*x+b*z);
+        ys.push(y,y+125*stretch*d);
+      }
+      const u=(Math.min(...xs)+Math.max(...xs))/2;
+      const v=(Math.min(...ys)+Math.max(...ys))/2;
+      const sx=Math.max(...xs)-Math.min(...xs)+250;
+      const sy=Math.max(...ys)-Math.min(...ys)+180;
+      const targetScale=Math.min((w-145)/sx,(h-125)/sy);
+      magnification=clamp(targetScale/fit,1,10);
+      const offset=mid*clamp(2-magnification,0,1);
+      pivot.set(b*u-a*c*(v-offset),d*(v-offset),-a*u-b*c*(v-offset));
+      area=null;
+    }
     scale=Math.max(.002,fit*magnification);
     const offset=state.target?0:mid*clamp(2-magnification,0,1);
     camera.left=-w/(2*scale);
@@ -501,6 +606,7 @@ export function createTerrain(canvas,marks,actions) {
     if(!land) land=reliefMesh(scene,state.model);
     else if(previousModel!==state.model) land.update(state.model);
     previousModel=state.model;
+    land.tower(state.towerAngle);
     pan=state.pan;
     airways(state.model,state.planes,state.selected,state.showRoute,state.custom);
     frame(state);
@@ -522,6 +628,7 @@ export function createTerrain(canvas,marks,actions) {
     actions.redraw();
   }
   function focus() {
+    area=null;
     magnification=Math.max(magnification,3.4);
     actions.redraw();
   }
@@ -575,5 +682,5 @@ export function createTerrain(canvas,marks,actions) {
     }
   };
   reset();
-  return {paint,reset,zoom,focus,orient(){azimuth=0;actions.redraw();}};
+  return {paint,reset,zoom,focus,fitArea(points){area=points;actions.redraw();},orient(){azimuth=0;actions.redraw();}};
 }

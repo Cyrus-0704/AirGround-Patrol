@@ -1,8 +1,10 @@
 import {height, world, halfExtent, towers, villages, riverX, riverWidth, lakes, routeTarget, targetLabel} from '/assets/terrain.js';
 import {routeHint,routeLayers} from '/assets/route-layers.js';
-import {icon,notify} from './ui.js';
+import {icon,notify,drone} from './ui.js';
+import {ids,colors} from '/assets/fleet.js';
+import {stationLabel} from '/assets/stations.js';
+import {drawNavigation,fixedLane,paired,rescueLane,showRescue} from './navigation.js';
 
-export const colors = ['#54efc6', '#ffbd69', '#89c3ff'];
 const bound = (v, min, max) => Math.min(max, Math.max(min, v));
 const TAU = 2 * Math.PI;
 
@@ -50,11 +52,12 @@ function relief() {
 }
 
 export function patrolMap(canvas, mini, select) {
-  let terrain;
+  let terrain, helicopter, towerAngle;
   let model = world, zoom = 1, center = [0, 0], drag = null;
-  const scope=routeLayers(['routes','pilotCorridors'],colors,redraw);
+  const scope=routeLayers(['routes','pilotCorridors'],colors,redraw,locateArea);
+  let pendingArea=null;
   const showRoute=i=>scope.visible(i+1);
-  let planes = [], selected = 1, incidents = [], trails = [[], [], []], run = '';
+  let planes = [], selected = 1, incidents = [], trails = ids.map(()=>[]), run = '';
   let scale = 1, markers = [];
   const space=canvas.parentElement;
   const toolbar=space.querySelector('.mapTools');
@@ -71,7 +74,7 @@ export function patrolMap(canvas, mini, select) {
   const follow=document.createElement('button');
   follow.id='mapFollow';
   follow.innerHTML=icon('pilot');
-  follow.title='跟随选中的无人机';
+  follow.title='跟随选中的设备';
   follow.setAttribute('aria-label',follow.title);
   toolbar.insertBefore(follow,document.getElementById('recenter'));
   const orbit=document.createElement('button');
@@ -108,6 +111,7 @@ export function patrolMap(canvas, mini, select) {
     try {
       const {createTerrain}=await import('./map3d.js');
       mesh=createTerrain(canvas3D,marks,{colors,select,follow:focus,release:()=>{followId=0;},redraw,fallback});
+      if(pendingArea){mesh.fitArea(pendingArea);pendingArea=null;}
       redraw();
     } catch (err) { fallback(err); }
     finally { loading=false; }
@@ -121,10 +125,40 @@ export function patrolMap(canvas, mini, select) {
     use2d.setAttribute('aria-pressed',String(!spatial));
     redraw();
   }
+  function locateArea(list,followSelection=false) {
+    if (!list.length) return;
+    if(followSelection) {focus(list[0]);return;}
+    followId=0;
+    if(list.length===model.routes.length) {
+      center=[0,0];zoom=1;pendingArea=null;
+      mesh?.reset();redraw();return;
+    }
+    const points=[];
+    for(const id of list) {
+      const region=model.sectors?.[id-1]?.[0];
+      if(!region)points.push(...model.routes[id-1]||[]);
+      else {
+        const {x,z,r,rx=r,rz=r}=region;
+        for(const a of [-1,1])for(const b of [-1,1])
+          points.push([bound(x+a*rx,-halfExtent,halfExtent),bound(z+b*rz,-halfExtent,halfExtent)]);
+      }
+    }
+    if(!points.length)return;
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+    const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs);
+    center=[(left+right)/2,(top+bottom)/2];
+    const w=space.clientWidth||innerWidth*.68,h=space.clientHeight||innerHeight*.5;
+    zoom=bound(Math.min((w-134)/(right-left+240),(h-118)/(bottom-top+240))*
+        halfExtent*2.18/Math.min(w,h),1,10);
+    if(mesh)mesh.fitArea(points);
+    else pendingArea=points;
+    redraw();
+  }
   function focus(id) {
     const target=planes.find(p=>p.id===id);
     if (!target) return;
     followId=id;
+    pendingArea=null;
     center=[target.x,target.z];
     zoom=Math.max(zoom,3.4);
     mesh?.focus();
@@ -142,11 +176,32 @@ export function patrolMap(canvas, mini, select) {
       if (target) center=[target.x,target.z];
       follow.disabled=!planes.length;
       follow.setAttribute('aria-pressed',String(!!target));
-      const corridor=model.corridor;
+      const active=planes.find(p=>p.id===selected);
+      const fixed=fixedLane(model,selected-1) && !active?.navigation;
+      const corridor=fixed && model.corridor;
       space.classList.toggle('hasCorridor',!!corridor);
       space.style.setProperty('--lane',scope.mode==='selected'?colors[selected-1]:'#e4effb');
-      const active=planes.find(p=>p.id===selected);
-      if (active?.corridor?.free) label.textContent=routeHint(active);
+      if (scope.mode==='custom') {
+        const chosen=ids.filter(id=>scope.visible(id));
+        const inZone=chosen.filter(id=>rescueLane(model,id-1));
+        if(inZone.length===chosen.length) {
+          const progress=inZone.reduce(([n,m],id)=>{
+            const nav=planes.find(p=>p.id===id)?.navigation;
+            return [n+(nav?.visited||0),m+(nav?.cells||0)];
+          },[0,0]);
+          label.textContent=progress[1]?'搜救 · 已查 '+progress.join('/')+' 格':'搜救空域';
+        } else if(chosen.every(id=>fixedLane(model,id-1))) {
+          label.textContent=model.corridor?'巡检航道 · 离地 '+model.corridor.floor+'–'+model.corridor.ceiling+' m':'巡检航道';
+        } else label.textContent='显示 '+chosen.length+' 台设备的巡检区域';
+      } else if (rescueLane(model,selected-1) && showRoute(selected-1) && !active?.station && !active?.corridor?.free) {
+        const {name,floor,ceiling}=model.rescueZone;
+        const nav=active?.navigation;
+        label.textContent=name+' · 离地 '+floor+'–'+ceiling+' m'+
+          (nav?.cells?' · 已查 '+nav.visited+'/'+nav.cells+' 格':'');
+      } else if (model.sectors && !fixed) label.textContent=scope.mode==='none' ? '已隐藏导航' :
+        active && (active.mode==='AUTO' || active.station || active.ground || active.mode==='EMERGENCY') ?
+          routeHint(active) || '自主搜索' : '搜索区域与当前目标';
+      else if (active?.corridor?.free || active?.station || active?.ground) label.textContent=routeHint(active);
       else if (active?.corridor?.rejoining) label.textContent=routeHint(active)+' · 离地 '+Number(active.corridor.floor.toFixed(1))+'–'+active.corridor.ceiling+' m';
       else label.textContent=scope.mode==='none' ? (corridor?'已隐藏 · 限飞仍生效':'已隐藏航线') :
         corridor ? '宽 '+corridor.halfWidth*2+' m · 离地 '+corridor.floor+'–'+corridor.ceiling+' m' : '预设航线';
@@ -155,13 +210,13 @@ export function patrolMap(canvas, mini, select) {
       const pan=orbit.getAttribute('aria-pressed')==='true';
       let mapView;
       try {
-        mapView=mesh.paint({model,run,planes,incidents,selected,trails,showRoute,target,pan,custom:scope.mode==='custom'});
+        mapView=mesh.paint({model,run,planes,helicopter,towerAngle,incidents,selected,trails,showRoute,target,pan,custom:scope.mode==='custom'});
       } catch (error) {
         fallback(error);
         return;
       }
       north.firstChild.style.transform='rotate('+mapView.north+'deg)';
-      const note=(target ? '跟随 UAV-0'+target.id+(target.corridor && !target.corridor.free?' · 横向余量 '+Math.round(target.corridor.margin)+' m':'')
+      const note=(target ? '跟随 '+drone(target.id)+(corridor && target.corridor && !target.corridor.free?' · 横向余量 '+Math.round(target.corridor.margin)+' m':'')
         : pan?'拖动平移':'拖动旋转')+' · '+mapView.scale;
       if(hint.textContent!==note) hint.textContent=note;
     });
@@ -226,8 +281,14 @@ export function patrolMap(canvas, mini, select) {
         ctx.stroke();
       }
     }
-    const labels = [[0,0,375,61],[0,h-52,285,h],[w-64,h-180,w,h],[w-55,0,w,66]];
-    // Reserve every aircraft marker before placing labels, especially at takeoff.
+    const labels = [[0,0,375,61],[0,h-59,w>650?480:335,h],[w-64,h-202,w,h],[w-55,0,w,66]];
+    const pads=model.stations || [{x:model.base[0],z:model.base[1],name:'起降平台'}];
+    const garages=model.roverStations || [];
+    // Reserve markers before placing labels, especially at takeoff.
+    for (const site of [...pads,...garages]) {
+      const a=x(site.x),b=z(site.z);
+      labels.push([a-9,b-9,a+9,b+9]);
+    }
     for (const p of planes) {
       const a=x(p.x),b=z(p.z);
       labels.push([a-16,b-17,a+16,b+17]);
@@ -297,55 +358,84 @@ export function patrolMap(canvas, mini, select) {
       line(model.songlinRoad,'#d6c7a8cc',Math.max(1.1,7 * factor));
     }
     line(model.road,'#d6c7a8cc',Math.max(1.5,9 * factor));
-    line(towers,model.mission==='power'?'#ffd264':'#bcb28469',model.mission==='power'?2:1);
-    if (model.mission==='power') towers.forEach(([tx,tz],i)=>{
+    const mission=active?.mission || model.mission;
+    line(towers,mission==='power'?'#ffd264':'#bcb28469',mission==='power'?2:1);
+    if (mission==='power') towers.forEach(([tx,tz],i)=>{
       circle(x(tx),z(tz),inset?1.5:3,'#e5b957','#503923');
       if (!inset && i%8===0) label(x(tx)+6,z(tz),'T'+String(i+1).padStart(2,'0'),'#ffdc89');
     });
     for (const v of villages) {
       const size=Math.max(4,v.r*factor);
       circle(x(v.x),z(v.z),size,'#e0bc7566','#d9c48f');
-      if (!inset && (model.mission==='slide'||zoom>1.7)) label(x(v.x)-45,z(v.z)-5,v.name,'#f1d59e');
+      if (!inset && (mission==='slide'||zoom>1.7)) label(x(v.x)-45,z(v.z)-5,v.name,'#f1d59e');
+    }
+    if(showRescue(model,showRoute)) {
+      const {west,east,north,south,name}=model.rescueZone;
+      const points=[[west,north],[east,north],[east,south],[west,south]];
+      ctx.fillStyle='#a0d1df13';
+      ctx.fillRect(x(west),z(north),x(east)-x(west),z(south)-z(north));
+      line(points,'#bce3ecce',inset?1:1.7,[7,5],true);
+      if(!inset) label(x(west)+7,z(north)+15,name,'#cdeef6');
     }
     model.routes.forEach((route,i) => {
-      if (!showRoute(i)) return;
+      if (!showRoute(i) || !fixedLane(model,i)) return;
       const color = colors[i];
       const start=model.homes?.[i] || model.base;
-      const transfer=planes.find(p=>p.id===i+1)?.corridor?.transfer;
+      const plane=planes.find(p=>p.id===i+1);
+      const transfer=plane?.navigation || plane?.pad || plane?.reentry?null:plane?.corridor?.transfer;
+      const entry=route[plane?.corridor?.entry]||route[0];
+      const both=paired(model,i,showRoute), primary=!both || selected===i+1 || (!(i%2)&&selected!==i+2);
       if(model.corridor) {
         const band=model.corridor.halfWidth*2*factor;
-        line([start,...route,route[0]],color+(selected===i+1?'39':'1c'),band);
-        if(transfer) line([transfer,route[0]],color+'39',band);
+        line(primary?[start,...route,route[0]]:[start,route[0]],color+(selected===i+1?'39':'1c'),band);
+        if(transfer) line([transfer,entry],color+'39',band);
       }
       line([start,route[0]],color+'91',1.2,[3,5]);
-      if(transfer) line([transfer,route[0]],color,1.5,[4,4]);
-      line(route,'#12181c99',inset ? 1.8 : 3.5,[7,5],true);
-      line(route,color+(selected === i+1 ? 'fa' : 'c9'),inset ? 1 : 1.9,[7,5],true);
-      if (!inset) {
+      if(transfer) line([transfer,entry],color,1.5,[4,4]);
+      if(primary) {
+        line(route,'#12181c99',inset ? 1.8 : 3.5,[7,5],true);
+        line(route,color+(selected === i+1 ? 'fa' : 'c9'),inset ? 1 : 1.9,[7,5],true);
+      }
+      if (!inset && primary) {
         route.forEach(([a,b]) => circle(x(a),z(b),selected===i+1 ? 3.1 : 2.4,'#0b1923',color,1.2));
         const anchor=route.reduce((p,q)=>Math.hypot(...p)>Math.hypot(...q)?p:q);
-        label(x(anchor[0])+6,z(anchor[1])-11,'航线 0'+(i+1),color,'#0b1f29c9');
+        label(x(anchor[0])+6,z(anchor[1])-11,'航线 '+String(i+1).padStart(2,'0'),color,'#0b1f29c9');
       }
     });
     trails.forEach((path,i) => {
       line(path,'#080f18aa',inset ? 2 : 4);
       line(path,colors[i],inset ? 1.3 : 2.5);
     });
-    const goal=active && showRoute(active.id-1) && routeTarget(active,model.routes[active.id-1]);
+    drawNavigation(ctx,{model,planes,selected,showRoute,helicopter},(a,b)=>[x(a),z(b)],labels,
+      inset ? null : ([a,b],title,tint)=>label(a+12,b-13,title,tint,'#0b1821ef',[a,b]));
+    const goal=active && !active.navigation && fixedLane(model,active.id-1) && showRoute(active.id-1) && active.mode!=='SWAP' && routeTarget(active,model.routes[active.id-1]);
     if(goal) {
       const a=x(goal[0]),b=z(goal[1]),tint=colors[active.id-1];
+      if(active.reentry || active.mode==='DIVERT') line([[active.x,active.z],goal],tint,2,[5,4]);
       circle(a,b,inset?4:6,'#09151e',tint,2);
       circle(a,b,1.7,'#fff');
       if(!inset) label(a+11,b-12,targetLabel(active),tint,'#0b1821ef',[a,b]);
     }
-    const [bx,bz] = model.base;
-    circle(x(bx), z(bz), inset ? 3 : 10,'#17333f','#dcebd9',1.3);
+    // Reserve labels for the active vehicle and its peers before placing station names.
+    const ordered=[...planes].sort((a,b)=>(a.id===selected)-(b.id===selected));
+    if (!inset) for (const p of [...ordered].reverse()) {
+      const a=x(p.x), b=z(p.z);
+      label(a+22,b-2,drone(p.id),colors[p.id-1],'#080e16f5',[a,b]);
+    }
+    function station(site,ground) {
+      const {x:sx,z:sz,name}=site;
+      const a=x(sx),b=z(sz),tint=ground?'#ffdb91':'#c0fff1';
+      circle(a,b,inset?3:8,'#102328',tint,1.3);
+      if (inset) return;
+      ctx.font='bold 11px Consolas';
+      ctx.textAlign='center';
+      ctx.fillStyle=tint;
+      ctx.fillText(ground?'G':'H',a,b+4);
+      if (name!==active?.station || !goal) label(a+12,b+19,stationLabel(site,planes,selected,zoom>=2.5),tint,undefined,[a,b]);
+    }
+    for (const site of pads) station(site,false);
+    for (const site of garages) station(site,true);
     if (!inset) {
-      ctx.font = 'bold 12px Consolas';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#e9f0e6';
-      ctx.fillText('H',x(bx),z(bz)+4);
-      label(x(bx)-29,z(bz)+25,'起降平台','#e2f2eb');
       for (const item of incidents) {
         if (!item.position || item.run_id !== run) continue;
         const a = x(item.position[0]), b = z(item.position[2]);
@@ -354,7 +444,7 @@ export function patrolMap(canvas, mini, select) {
       }
     }
     // Draw the selected craft last when several vehicles share a landing pad.
-    for (const p of [...planes].sort((a,b) => (a.id === selected) - (b.id === selected))) {
+    for (const p of ordered) {
       const a = x(p.x), b = z(p.z), color = colors[p.id-1];
       ctx.save();
       ctx.translate(a,b);
@@ -375,10 +465,13 @@ export function patrolMap(canvas, mini, select) {
         circle(0,0,18,color+'22',color);
       }
       ctx.beginPath();
-      ctx.moveTo(0,-13);
-      ctx.lineTo(9,10);
-      ctx.lineTo(0,6);
-      ctx.lineTo(-9,10);
+      if (p.ground) ctx.roundRect(-7,-10,14,20,3);
+      else {
+        ctx.moveTo(0,-13);
+        ctx.lineTo(9,10);
+        ctx.lineTo(0,6);
+        ctx.lineTo(-9,10);
+      }
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.strokeStyle = '#08141e';
@@ -386,10 +479,7 @@ export function patrolMap(canvas, mini, select) {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-      if (!inset) {
-        markers.push([p.id,a,b]);
-        label(a+22,b-2,'UAV-0'+p.id,color,'#080e16f5',[a,b]);
-      }
+      if (!inset) markers.push([p.id,a,b]);
     }
     if (inset) {
       ctx.fillStyle = '#ffffff';
@@ -467,6 +557,7 @@ export function patrolMap(canvas, mini, select) {
   document.getElementById('zoomOut').onclick = () => magnify(1/1.4);
   document.getElementById('recenter').onclick = () => {
     followId=0;
+    pendingArea=null;
     orbit.setAttribute('aria-pressed','false');
     mesh?.reset();
     changeZoom(.1);
@@ -479,19 +570,22 @@ export function patrolMap(canvas, mini, select) {
     focus,
     world(message) {
       model = message;
+      scope.setCount(model.routes.length,model.mission);
       redraw();
     },
     events(list) { incidents = list.slice(0,12); redraw(); },
     update(id, data) {
       if (run !== data?.run_id) {
         run = data?.run_id;
-        trails = [[], [], []];
+        trails = ids.map(()=>[]);
         followId=0;
       }
       if (followId && selected!==id) followId=id;
       selected = id;
+      helicopter=data?.helicopter;
+      towerAngle=data?.scene?.tower_angle;
       scope.select(id);
-      planes = data?.uavs || [];
+      planes = (data?.uavs || []).filter(p=>ids.includes(p.id));
       for (const p of planes) {
         const path = trails[p.id-1];
         const last = path.at(-1);

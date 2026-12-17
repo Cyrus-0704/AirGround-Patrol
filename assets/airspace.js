@@ -2,10 +2,50 @@ import * as T from './three.module.js'
 import {height,waterLevel} from './terrain.js'
 import {corridor,legs,lowerBound,nearest} from './corridor.js'
 
+// One terrain-following airspace per search team. Only the perimeter has
+// faces so the aircraft and the terrain stay visible from above and inside.
+export function rescueBoundary(zone,stretch=1) {
+  const {west,east,north,south,floor,ceiling}=zone
+  const corners=[[west,north],[east,north],[east,south],[west,south]]
+  const base=[],rim=[],sides=[],posts=[],group=new T.Group()
+  for(const [i,[a,b]] of corners.entries()) {
+    const [u,v]=corners[(i+1)%4]
+    const steps=Math.ceil(Math.hypot(u-a,v-b)/25)
+    for(let j=0;j<steps;j++) {
+      const x=a+(u-a)*j/steps,z=b+(v-b)*j/steps
+      const y=Math.max(height(x,z),waterLevel)
+      base.push(new T.Vector3(x,(y+floor)*stretch,z))
+      rim.push(new T.Vector3(x,(y+ceiling)*stretch,z))
+      if(!j)posts.push(base.at(-1),rim.at(-1))
+    }
+  }
+  base.push(base[0])
+  rim.push(rim[0])
+  for(let i=1;i<base.length;i++) sides.push(base[i-1],base[i],rim[i],rim[i],rim[i-1],base[i-1])
+  const geometry=points=>new T.BufferGeometry().setFromPoints(points)
+  const style={color:'#a0d1df',transparent:true,depthWrite:false}
+  const map=stretch!==1
+  const walls=new T.Mesh(geometry(sides),new T.MeshBasicMaterial({...style,side:T.DoubleSide,
+    forceSinglePass:true,opacity:map?.13:.046}))
+  const low=new T.Line(geometry(base),new T.LineDashedMaterial({...style,
+    dashSize:map?53:22,gapSize:map?35:14,opacity:map?.8:.54}))
+  low.computeLineDistances()
+  const high=new T.Line(geometry(rim),new T.LineBasicMaterial({...style,opacity:map?.83:.6}))
+  const vertical=new T.LineSegments(geometry(posts),new T.LineBasicMaterial({...style,opacity:.68}))
+  group.add(walls,low,high,vertical)
+  group.userData.zone=zone
+  group.userData.dispose=()=>{
+    for (const m of group.children) {m.geometry.dispose();m.material.dispose()}
+    group.clear()
+  }
+  return group
+}
+
 // Triangulate the union of the capped legs once. Keeping only the outer contour avoids
 // false internal walls where adjacent segments overlap at a bend or the base junction.
-export function corridorMesh(route,home,color,stretch=1,transfer=null,limits=corridor) {
+export function corridorMesh(route,home,color,stretch=1,transfer=null,limits=corridor,entry=0) {
   const path=legs(route,home,transfer)
+  if(transfer && route[entry])path.at(-1).b=route[entry]
   const spacing=18, cells=new Set(), points=new Map()
   const span=Math.ceil(limits.halfWidth/spacing)+1
   const sides=[], faces=[], rails=[], axis=[], frames=[]

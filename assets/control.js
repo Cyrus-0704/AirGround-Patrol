@@ -1,5 +1,17 @@
 import {controller,XboxPilot} from './gamepad.js';
 
+// Cancel Chromium's autoscroll on press, and keep the synthetic auxclick inert.
+export function middleRecenter(surface, reset) {
+    surface.addEventListener('mousedown', event => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        reset();
+    });
+    surface.addEventListener('auxclick', event => {
+        if (event.button === 1) event.preventDefault();
+    });
+}
+
 // Both consoles share the same input state. Only the gateway issues leases.
 export function pilot(send, selected, side, onFlightPage = () => true, videoReady = () => true, aircraft = () => null) {
     let status = {}, driving = 0, wanted = 0, seq = 0, epoch = 0, pauseUntil = 0;
@@ -9,6 +21,8 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
         'ShiftLeft','ShiftRight','ControlLeft','ControlRight',
         'ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
     const modes = { KeyH: 'HOVER', KeyR: 'RETURN_HOME', KeyP: 'AUTO_PATROL' };
+    const digits = Array.from({length:10}, (_,i)=>'Digit'+i);
+    const servicing = () => ['DIVERT','SWAP','EMERGENCY'].includes(aircraft()?.mode);
     let requested = false, locked = false, entered = false, requestId = 0;
     function showLock() {
         const message = !driving || xbox.using ? '' : locked ? '已锁定飞行键 · Esc 退出' : '键盘未锁定 · 用 C 下降，避免 Ctrl + W';
@@ -44,7 +58,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
                 }
                 entered = true;
             }
-            await navigator.keyboard.lock([...movement,...Object.keys(modes),'KeyV','Digit1','Digit2','Digit3']);
+            await navigator.keyboard.lock([...movement,...Object.keys(modes),'KeyV',...digits]);
             if (request !== requestId || !document.fullscreenElement) {
                 if (!requested) navigator.keyboard.unlock();
                 return;
@@ -69,6 +83,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
     }
     function command(cmd, id = Number(selected()), args = {}) {
         if (status.replay) return;
+        if (id===Number(selected()) && servicing() && ['TAKE_CONTROL','MANUAL_MOVE','AUTO_PATROL','RETURN_HOME','HOVER'].includes(cmd)) return;
         if (cmd === 'TAKE_CONTROL') {
             if (!videoReady(id)) return;
             if (wanted && wanted !== id) release();
@@ -122,7 +137,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
         if (down && !locked && (event.ctrlKey || code.startsWith('Control'))) return;
         if (modes[code] && down && !event.repeat && !event.ctrlKey) command(modes[code]);
         if (Number(selected()) !== driving || !driving) return;
-        if (event.ctrlKey && (modes[code] || ['KeyV','Digit1','Digit2','Digit3'].includes(code))) event.preventDefault();
+        if (event.ctrlKey && (modes[code] || code==='KeyV' || digits.includes(code))) event.preventDefault();
         if (!movement.has(code)) return;
         event.preventDefault();
         if (event.repeat) return;
@@ -149,6 +164,7 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
         if(previous!==xbox.using) showLock();
     }
     const tick = setInterval(() => {
+        if (servicing()) { if (wanted || driving) release(); return; }
         if (wanted && (Number(selected()) !== wanted || !onFlightPage() || document.hidden ||
                        (!driving && !videoReady(wanted)))) { release(); return; }
         if (driving && videoPaused()) return;

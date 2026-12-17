@@ -1,6 +1,8 @@
 @echo off
 setlocal
 chcp 65001 >nul
+set "viewer=%~dp0desktop\PatrolWindowV2.exe"
+if not exist "%viewer%" if exist "%~dp0desktop\PatrolWindow.exe" set "viewer=%~dp0desktop\PatrolWindow.exe"
 echo.
 echo    林巡    AirGround Patrol
 echo.
@@ -13,14 +15,14 @@ choice /c 1234 /n /m "选择 1 至 4 > "
 if errorlevel 4 goto ground
 if errorlevel 3 goto flight
 if errorlevel 2 goto playback
-if exist "%~dp0desktop\PatrolWindow.exe" (
-    start "" "%~dp0desktop\PatrolWindow.exe" flight
-    start "" "%~dp0desktop\PatrolWindow.exe" gateway
+if exist "%viewer%" (
+    start "" "%viewer%" flight
+    start "" "%viewer%" gateway
 )
 wsl.exe --cd "%~dp0." --exec bash scripts/run.sh local
 goto end
 :playback
-if exist "%~dp0desktop\PatrolWindow.exe" start "" "%~dp0desktop\PatrolWindow.exe" gateway
+if exist "%viewer%" start "" "%viewer%" gateway
 wsl.exe --cd "%~dp0." --exec bash scripts/run.sh replay
 goto end
 :flight
@@ -29,11 +31,11 @@ goto window
 :ground
 set "role=gateway"
 :window
-if not exist "%~dp0desktop\PatrolWindow.exe" (
+if not exist "%viewer%" (
     powershell.exe -NoProfile -File "%~dp0scripts\desktop\build.ps1"
     if errorlevel 1 goto end
 )
-start "" "%~dp0desktop\PatrolWindow.exe" %role%
+start "" "%viewer%" %role%
 :end
 if errorlevel 1 pause
 endlocal

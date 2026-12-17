@@ -1,0 +1,76 @@
+.splitHandle{display:none}
+@media(min-width:961px){
+  #overview,#cluster{position:relative}
+  #overview{
+    --left:clamp(292px,min(23vw,41vh),560px);
+    --bottom:clamp(200px,32vh,410px);
+    grid-template-columns:var(--left) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) var(--bottom);
+  }
+  #overview .equipment{
+    position:relative;display:grid;gap:var(--gap);grid-area:1/1/-1/2;
+    grid-template-rows:minmax(0,1fr) var(--feed,clamp(150px,calc(var(--left)*.5625 + 37px),43vh))
+  }
+  #overview .situation{grid-area:1/2}
+  #overview .visionSplit{
+    grid-area:2/2;position:relative;
+    grid-template-columns:var(--preview,clamp(235px,32%,640px)) minmax(0,1fr)
+  }
+  #cluster{
+    grid-template-columns:var(--left) minmax(0,1fr) var(--right);
+    --left:clamp(210px,18vw,335px);
+    --right:clamp(211px,20vw,388px);
+    --bottom:clamp(155px,22vh,350px);
+    grid-template-rows:auto minmax(0,1fr) var(--bottom);
+    min-height:630px;
+  }
+  #cluster .simBody,#cluster .simMetrics,#cluster .heatBody{min-height:0;overflow:auto}
+  #cluster #simLog{flex:1;min-height:0;overflow:auto}
+  #cluster #simLog .logline{white-space:normal;overflow-wrap:anywhere;line-height:1.45;align-items:baseline}
+  #overview .situation{container:mapPane / inline-size}
+  #overview .mapspace{min-height:0}
+  .splitHandle{
+    --hit:max(var(--gap),14px);
+    position:absolute;display:flex;align-items:center;justify-content:center;
+    z-index:9;touch-action:none;outline:0;user-select:none;
+  }
+  .splitHandle::before{content:"";border-radius:5px;background:#60707e;transition:background .12s}
+  .splitHandle:is(:hover,:focus-visible,[data-active])::before{background:var(--mint);box-shadow:0 0 0 2px #37daad27}
+  .splitHandle[aria-orientation=vertical]{width:var(--hit);top:0;bottom:0;cursor:col-resize;grid-row:1/-1}
+  #cluster .splitHandle[aria-orientation=vertical]{grid-row:2/3}
+  .splitHandle[aria-orientation=vertical]::before{width:4px;height:44px}
+  .splitHandle[data-pane=left]{grid-column:1/2;right:calc((var(--gap) + var(--hit)) / -2)}
+  .splitHandle[data-pane=right]{grid-column:3/4;left:calc((var(--gap) + var(--hit)) / -2)}
+  .visionSplit .splitHandle[data-pane=preview]{grid-column:1/2;grid-row:1/-1;right:-7px}
+  .splitHandle[aria-orientation=horizontal]{
+    grid-area:-2/1/-1/-1;top:calc((var(--gap) + var(--hit)) / -2);
+    left:0;right:0;height:var(--hit);cursor:row-resize
+  }
+  .splitHandle[aria-orientation=horizontal]::before{height:4px;width:58px}
+
+  #overview .splitHandle[data-pane=bottom]{grid-column:2/3}
+  #overview .splitHandle[data-pane=feed]{grid-column:1/2}
+  body.resizing,body.resizing *{cursor:var(--drag-cursor)!important;user-select:none!important}
+  @container mapPane (width<665px){
+    #mainControls button i{display:none}
+    #mainControls{padding:6px;gap:5px}
+    #mainControls button{padding:7px 5px;font-size:12px}
+    #mainControls .sceneControls{padding-left:0;border:0}
+    .mapLegend>span:not(:last-child),.mapLabel #localWind{display:none}
+  }
+}
+@media(max-width:960px){
+  .equipment{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+  .equipment .fleet{height:395px}
+  .equipment .feed{aspect-ratio:16/9;flex:none}
+}
+@media(min-width:760px) and (max-width:960px){
+  #overview{display:grid;grid-template-columns:272px minmax(0,1fr)}
+  #overview .situation{grid-area:1/2}
+  #overview .equipment{grid-area:1/1}
+  #overview .equipment .fleet{height:334px}
+  #overview .mapspace{height:auto;min-height:280px}
+  #overview .mapHeader{flex-direction:column;align-items:flex-start}
+  #overview .mapLabel span{display:none}
+  #overview #mainControls button i{display:none}
+}

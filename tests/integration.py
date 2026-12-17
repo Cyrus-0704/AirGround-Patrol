@@ -31,6 +31,9 @@ def check_ports():
 class ModelFixture(BaseHTTPRequestHandler):
     calls = []
     bad = False
+    screened = []
+    descriptions = []
+    bad_description = False
 
     def log_message(self,*args):
         pass
@@ -40,8 +43,31 @@ class ModelFixture(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        assert self.path == "/v1/chat/completions"
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/screen":
+            assert set(payload)=={"image","mission"}
+            self.screened.append(payload["mission"])
+            assert base64.b64decode(payload["image"]).startswith(b"\xff\xd8")
+            label = {"forest":"smoke","power":"normal"}.get(payload["mission"])
+            if label is None:
+                self.send_error(503)
+                return
+            candidate=label!="normal"
+            self.reply(dict(label=label,mission=payload["mission"],candidate=candidate,
+                            score=.86 if candidate else .001))
+            return
+        assert self.path == "/v1/chat/completions"
+        schema=payload["response_format"]["json_schema"]["schema"]
+        if "description" in schema["properties"]:
+            assert payload["max_tokens"]==56 and schema["required"]==["description"]
+            assert set(schema["properties"])=={"description"} and not schema["additionalProperties"]
+            photo,prompt=payload["messages"][0]["content"]
+            raw=base64.b64decode(photo["image_url"]["url"].split(",")[1], validate=True)
+            self.descriptions.append((hashlib.sha256(raw).hexdigest(),prompt["text"]))
+            content=self.bad_description or json.dumps({"description":"画面中部可以看到烟雾。"})
+            ModelFixture.reply(self,{"choices":[{"message":{"content":content},"finish_reason":"stop"}]})
+            return
+        assert payload["max_tokens"]==24 and not payload["chat_template_kwargs"]["enable_thinking"]
         parts = payload["messages"][0]["content"]
         assert len(parts)==2 and parts[0]["type"]=="image_url" and parts[1]["type"]=="text"
         assert set(payload) == {"model","temperature","max_tokens","chat_template_kwargs",
@@ -49,10 +75,19 @@ class ModelFixture(BaseHTTPRequestHandler):
         raw = base64.b64decode(parts[0]["image_url"]["url"].split(",")[1])
         assert raw.startswith(b"\xff\xd8") and raw.endswith(b"\xff\xd9")
         self.calls.append(hashlib.sha256(raw).hexdigest())
-        choices = payload["response_format"]["json_schema"]["schema"]["properties"]["event"]["enum"]
+        schema = payload["response_format"]["json_schema"]["schema"]
+        assert set(schema["properties"])=={"event"} and schema["required"]==["event"]
+        assert schema["additionalProperties"] is False
+        choices = schema["properties"]["event"]["enum"]
         event = "tilted" if "tilted" in choices else "landslide" if "landslide" in choices else "smoke"
-        content = json.dumps({"event":event,"evidence":"local contract test"})
-        body = json.dumps({"choices":[{"message":{"content":"broken" if self.bad else content}}]}).encode()
+        if "person" in choices: event="person"
+        if "tiger" in choices: event="tiger"
+        content = json.dumps({"event":event})
+        self.reply({"choices":[{"message":{"content":self.bad or content},"finish_reason":"stop"}],
+                    "usage":{"completion_tokens":6}})
+
+    def reply(self,data):
+        body=json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(body)))
@@ -133,7 +168,8 @@ def stop(proc):
 
 def launch(role,*extras):
     proc=subprocess.Popen([str(ROOT/"patrol"),role,*extras],cwd=ROOT,stdout=logfile,stderr=subprocess.STDOUT,
-                          env={**os.environ,"PATROL_API":api,"PATROL_INFLIGHT":"3"})
+                          env={**os.environ,"PATROL_API":api,"PATROL_INFLIGHT":"3",
+                               "PATROL_SCREEN_API":api.split("/v1/")[0]+"/screen"})
     ROLES.append(proc)
     return proc
 
@@ -142,13 +178,13 @@ def msg(cmd,id=1,**args):
     return dict(type="CONTROL",cmd=cmd,id=id,**args)
 
 
-def camera(id,seq,mission="forest",codec="avc1.42001f",key=True,manual=True):
-    data=FIXTURE if codec!="jpeg" else (ROOT/"tests/samples/forest/normal/01.jpg").read_bytes()
+def camera(id,seq,mission="forest",codec="avc1.42001f",key=True,manual=True,data=FIXTURE,**fields):
     info=dict(run_id="contract-test",uav_id=id,frame_id=seq,timestamp=int(time.time()*1000),
               position=[32,85,83],rotation=[0,-8,6],keyframe=key,codec=codec,mission=mission,
               width=640,height=360,fps=64,payload_len=len(data))
     if manual:
         info["capture"]=True
+    info.update(fields)
     meta=json.dumps(info).encode()
     return struct.pack(">I",len(meta))+meta+data
 
@@ -156,7 +192,8 @@ def camera(id,seq,mission="forest",codec="avc1.42001f",key=True,manual=True):
 def inference_trace(peer,id,frame,mission="forest",manual=True,failed=False):
     task=f"contract-test-U{id}-F{frame}"
     sampled=None
-    for stage in ("sampled","queued","inferencing","failed" if failed else "completed"):
+    stages=["sampled","queued"]+([] if manual else ["screening"])+["inferencing","failed" if failed else "completed"]
+    for stage in stages:
         update=peer.expect("AI_PROGRESS",task_id=task)
         assert update["stage"]==stage and "image" not in update and "prompt" not in update
         assert update["source"]=="H264_IDR" and update["mode"]=="SHADOW"
@@ -173,6 +210,8 @@ def inference_trace(peer,id,frame,mission="forest",manual=True,failed=False):
     assert result["wait_ms"]==update["wait_ms"] and result["ms"]==update["ms"]
     if failed:
         assert result["error"]==update["reason"]
+    else:
+        assert result["completion_tokens"]==6 and result["evidence"]
     return result
 
 
@@ -202,8 +241,15 @@ def exercise(recording):
             sender.send(msg("CAMERA_ROTATE",2))
             local.expect("CONTROL",cmd="CAMERA_ROTATE",id=2,owner=side)
         print("PASS camera reset from both consoles preserves the selected aircraft and source")
-        ground.send(msg("SET_MISSION",mission="power"))
-        local.expect("CONTROL",cmd="SET_MISSION",mission="power")
+        ground.send(msg("TAKE_CONTROL",31))
+        local.expect("CONTROL",cmd="TAKE_CONTROL",id=31)
+        local.send(dict(heartbeat,rovers=[dict(id=31,mode="DIVERT")]))
+        local.expect("CONTROL",cmd="RELEASE_CONTROL",id=31)
+        ground.send(msg("TAKE_CONTROL",31))
+        ground.expect("NOTICE")
+        local.send(dict(heartbeat,rovers=[dict(id=31,mode="AUTO")]))
+        ground.expect("TELEMETRY",rovers=[dict(id=31,mode="AUTO")])
+        print("PASS ground vehicle control and forced lease release on low battery")
         ground.send(msg("SET_WEATHER",preset="rain",speed=8,direction=135))
         local.expect("CONTROL",cmd="SET_WEATHER",preset="rain",speed=8,direction=135)
         local.send(msg("SET_WEATHER",preset="gust",speed=13,direction=85))
@@ -266,17 +312,20 @@ def exercise(recording):
         print("PASS exclusive control, different aircraft, stale lease/sequence, manual silence release")
         model=ground.expect("MODEL",service="online",mode="SHADOW",enabled=True)
         assert model["online"] and model["queued"]+model["inflight"]==model["pending"]
-        assert len(model["next_sample_ms"])==3
+        assert len(model["next_sample_ms"])==31 and model["screen_enabled"]
         local.send(heartbeat)
-        for mode,expected,id in [("forest","smoke",1),("power","tower",2),("slide","debris",3)]:
+        for mode,expected,id in [("forest","smoke",1),("power","tower",2),("slide","debris",3),
+                                 ("wildlife","tiger",7),("rescue","person",26),("wildlife","tiger",27),("rescue","person",31)]:
             p=camera(id,15,mode)
             uplink.send(p,fragment=True)
             assert downlink.read()==p
             response=inference_trace(ground,id,15,mode)
             assert response["event"]==expected
             assert (response["run_id"],response["id"],response["frame_id"])==("contract-test",id,15)
-            assert hashlib.sha256(base64.b64decode(response["image"])).hexdigest()==ModelFixture.calls[-1]
-        print("PASS three H.264 feeds, FFmpeg JPEG decode, mission schemas, exact evidence association")
+            jpeg=base64.b64decode(response["image"])
+            assert hashlib.sha256(jpeg).hexdigest()==ModelFixture.calls[-1]
+            assert response["route"]=="manual" and not ModelFixture.screened
+        print("PASS air/ground H.264, JPEG, five mission schemas, manual bypass and evidence association")
         # Skip a sequence; the incomplete GOP must be dropped for both consumers.
         uplink.send(camera(1,17,key=False))
         uplink.send(camera(1,18,key=True))
@@ -284,8 +333,9 @@ def exercise(recording):
         prefix=struct.unpack(">I",restored[:4])[0]
         assert json.loads(restored[4:4+prefix])["frame_id"]==18
         ground.expect("AI",frame_id=18)
-        ModelFixture.bad=True
-        uplink.send(camera(1,19,codec="jpeg"))
+        ModelFixture.bad='{"event":"normal"'
+        # Reuse the JPEG decoded from our H.264 fixture, without an external image set.
+        uplink.send(camera(1,19,codec="jpeg",data=jpeg))
         encoded=downlink.read()
         prefix=struct.unpack(">I",encoded[:4])[0]
         converted=json.loads(encoded[4:4+prefix])
@@ -316,8 +366,28 @@ def exercise(recording):
         assert downlink.read()==p
         compute=launch("compute")
         ground.expect("STATUS",compute=True)
-        uplink.send(camera(2,31,manual=False))
-        inference_trace(ground,2,31,manual=False)
+        # Wait for the staggered startup deadlines of the first three cameras.
+        while any(ground.expect("MODEL",service="online")["next_sample_ms"][:3]):
+            pass
+        uplink.send(camera(1,31,manual=False))
+        assert inference_trace(ground,1,31,manual=False)["route"]=="candidate"
+        before=len(ModelFixture.calls)
+        uplink.send(camera(2,31,"power",manual=False))
+        result=ground.expect("AI",id=2,frame_id=31)
+        assert result["route"]=="filtered" and result["event"]=="unflagged" and result["ms"]==0
+        assert "http_status" not in result and len(ModelFixture.calls)==before
+        uplink.send(camera(3,31,"slide",manual=False))
+        assert inference_trace(ground,3,31,"slide",manual=False)["route"]=="fallback"
+        assert len(ModelFixture.calls)==before+1
+        ground.expect("MODEL",screened=2,filtered=1,forwarded=1,fallback=1,direct=0,success=2)
+        for frame,bad in enumerate(['{"event":"normal","event":"fire"}','{"event":"person"}',
+                                    '{"event":"smoke"} extra','{"event":"normal","note":1}'],32):
+            ModelFixture.bad=bad
+            uplink.send(camera(1,frame))
+            result=inference_trace(ground,1,frame,failed=True)
+            assert result["event"]=="unknown" and result["review"]
+        ModelFixture.bad=False
+        print("PASS negative, candidate, service failure, counters and strict JSON rejection")
         print("PASS manual and periodic model progress, skipped simulation requests and reconnect")
         print("PASS fault injection, compute restart and live video during AI outage")
         stop(airplane)

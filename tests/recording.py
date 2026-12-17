@@ -66,7 +66,7 @@ def analyze(path, destination=None, start=0, duration=None):
                 assert h["codec"].lower().startswith("avc1")
                 channel=h["uav_id"]
                 run=h["run_id"]
-                assert channel in (1,2,3)
+                assert 1 <= channel <= 31
                 resolutions.add((h["width"],h["height"]))
                 identity=(run,channel)
                 if identity not in last_id:
@@ -87,7 +87,7 @@ def analyze(path, destination=None, start=0, duration=None):
                 if key in anchor:
                     max_gap=max(max_gap,t-anchor[key])
                 anchor[key]=t
-                modes.update(u["mode"] for u in m["uavs"])
+                modes.update(u["mode"] for u in m["uavs"]+m.get("rovers",[]))
             elif kind=="WORLD":
                 mission_names.append(m["mission"])
             elif kind=="CLUSTER":
@@ -108,7 +108,7 @@ def analyze(path, destination=None, start=0, duration=None):
                 image=base64.b64decode(m["image"],validate=True)
                 assert image[:2]==b"\xff\xd8" and image[-2:]==b"\xff\xd9"
                 if m.get("error"): errors+=1
-                if m["task_id"] not in placements: unassigned+=1
+                if m.get("route")!="filtered" and m["task_id"] not in placements: unassigned+=1
                 results[m["event"]]+=1
     assert counts and first is not None and last is not None
     return {"duration_ms":last-first,"video_frames":dict(counts),"keyframes":dict(keys),

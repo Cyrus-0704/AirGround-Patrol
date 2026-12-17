@@ -171,20 +171,35 @@ static void remove_event(Engine *e, int id)
     set_event(e, i, last);
 }
 
-static void enqueue(Engine *e, Job *job)
+static void push(Queue *q, Job *job)
 {
-    Queue *q = &e->pending[job->priority][job->tier];
     job->next = NULL;
-    job->enqueued = e->now;
     if (q->tail) q->tail->next = job;
     else q->head = job;
     q->tail = job;
+}
+
+static Job *pop(Queue *q)
+{
+    Job *job = q->head;
+    q->head = job->next;
+    if (!q->head) q->tail = NULL;
+    return job;
+}
+
+static void enqueue(Engine *e, Job *job)
+{
+    job->enqueued = e->now;
+    push(job->task_id[0] ? &e->shadow[job->priority] : &e->pending[job->priority][job->tier], job);
     ++e->queued;
 }
 
 /* FIFO within priority, skipping jobs with no eligible memory class. */
 static Queue *next_queue(Engine *e)
 {
+    /* Original frames have first choice of a free GPU, even after a failure. */
+    for (int p = 0; p < PRIORITIES; ++p)
+        if (e->shadow[p].head) return &e->shadow[p];
     for (int p = 0; p < PRIORITIES; ++p) {
         Queue *oldest = NULL;
         for (int t = 0; t < TIERS; ++t) {
@@ -202,9 +217,7 @@ static void dispatch(Engine *e)
     while (e->queued && e->free_tree[1].bins) {
         Queue *q = next_queue(e);
         if (!q) break;
-        Job *job = q->head;
-        q->head = job->next;
-        if (!q->head) q->tail = NULL;
+        Job *job = pop(q);
         --e->queued;
         int64_t before = monotonic_ns();
         int id = allocate_gpu(e, job);
@@ -226,8 +239,10 @@ static void dispatch(Engine *e)
             if (--e->awaiting_recovery == 0)
                 e->recovery_ms = e->now - e->fault_at;
         }
-        if (job->task_id[0] && e->placement)
-            e->placement(e->observer, job, id, duration);
+        if (job->task_id[0]) {
+            ++e->pipeline.shadow_running;
+            if (e->placement) e->placement(e->observer, job, id, duration);
+        }
     }
 }
 
@@ -256,9 +271,11 @@ static bool generate(Engine *e)
 
 bool engine_shadow(Engine *e, const char *task_id, int ms, int priority, int bytes)
 {
+    Pipeline *p = &e->pipeline;
     if (!task_id || !*task_id || strlen(task_id) >= sizeof(((Job *)0)->task_id) ||
         priority < 0 || priority >= PRIORITIES || ms < 1 || ms > 600000 ||
-        bytes < 0 || bytes > 16777216 || e->queued >= 256)
+        bytes < 0 || bytes > 16777216 ||
+        p->shadow_submitted - p->shadow_completed - p->shadow_running >= 256)
         return false;
     Job *job = calloc(1, sizeof *job);
     if (!job) return false;
@@ -268,8 +285,114 @@ bool engine_shadow(Engine *e, const char *task_id, int ms, int priority, int byt
     job->bytes = bytes;
     job->arrival = e->now;
     ++e->submitted;
+    ++p->shadow_submitted;
     enqueue(e, job);
     dispatch(e);
+    return true;
+}
+
+/* Replay the latest sample sizes through a fixed-size virtual fleet at 1 Hz.
+   Leases expire on the wall clock. Playback speed changes virtual time only.
+   Neither image bytes nor model calls are duplicated. */
+void engine_expire(Engine *e, int64_t wall_ms)
+{
+    Pipeline *p = &e->pipeline;
+    p->sources = 0;
+    for (int i = 0; i < VIDEO_INPUTS; i++) {
+        if (p->expires[i] <= wall_ms) p->bytes[i] = 0;
+        if (p->bytes[i]) ++p->sources;
+    }
+}
+
+bool engine_frame(Engine *e, int id, int bytes, int64_t wall_ms)
+{
+    if (e->count || id < 1 || id > VIDEO_INPUTS || bytes < 1 || bytes > 4*1024*1024)
+        return false;
+    Pipeline *p = &e->pipeline;
+    engine_expire(e, wall_ms);
+    if (!p->sources) {
+        p->start_ms = e->now;
+        p->issued = 0;
+    }
+    if (!p->bytes[id-1]) ++p->sources;
+    p->bytes[id-1] = bytes;
+    p->expires[id-1] = wall_ms + SOURCE_TTL_MS;
+    ++p->frames;
+    return true;
+}
+
+static int output_bytes(const Job *job)
+{
+    return 2048 + (job->bytes + 15) / 16;
+}
+
+/* A finite pool handles each step. Simulated I/O includes a fixed access
+   latency plus a transfer per 128 KiB read / 64 KiB written. Decode varies
+   with input size and the virtual inference workload. */
+static void stage_enter(Engine *e, Stage *s, Job *job)
+{
+    if (s->running == s->capacity) {
+        push(&s->pending, job);
+        ++s->queued;
+        return;
+    }
+    int blocks = (job->bytes + 131071) / 131072;
+    int ms = s == &e->pipeline.read ? 7 + blocks :
+             s == &e->pipeline.cpu ? 29 + blocks + job->service_ms % 15 :
+             6 + (output_bytes(job) + 65535) / 65536;
+    job->ready = e->now + ms;
+    Job **at = &s->active;
+    while (*at && (*at)->ready <= job->ready) at = &(*at)->next;
+    job->next = *at;
+    *at = job;
+    ++s->running;
+}
+
+static void stage_finish(Engine *e, Stage *s)
+{
+    Job *job = s->active;
+    s->active = job->next;
+    --s->running;
+    ++s->completed;
+    if (s->queued) {
+        --s->queued;
+        stage_enter(e, s, pop(&s->pending));
+    }
+    if (s == &e->pipeline.read) {
+        s->bytes += job->bytes;
+        stage_enter(e, &e->pipeline.cpu, job);
+    } else if (s == &e->pipeline.cpu) {
+        ++e->submitted;
+        enqueue(e, job);
+    } else {
+        s->bytes += output_bytes(job);
+        free(job);
+    }
+}
+
+static bool sample_stream(Engine *e)
+{
+    Pipeline *p = &e->pipeline;
+    ++p->issued;
+    /* Bound admission even when all racks are offline. No admitted task
+       is discarded and real shadow requests have their own queue. */
+    if (p->submitted - p->write.completed >= 2 * e->size) {
+        ++p->dropped;
+        return true;
+    }
+    while (!p->bytes[p->cursor]) p->cursor = (p->cursor + 1) % VIDEO_INPUTS;
+    Job *job = calloc(1, sizeof *job);
+    if (!job) return false;
+    job->bytes = p->bytes[p->cursor];
+    p->cursor = (p->cursor + 1) % VIDEO_INPUTS;
+    job->arrival = e->now;
+    job->priority = PRIORITIES - 1;
+    job->tier = random_sample(e) % TIERS;
+    job->model = random_sample(e) % MODELS;
+    job->service_ms = 1400 + (int)(random_sample(e) % 2001);
+    job->origin_rack = (int)(random_sample(e) % (e->size / GPUS_PER_RACK));
+    ++p->submitted;
+    stage_enter(e, &p->read, job);
     return true;
 }
 
@@ -280,6 +403,9 @@ void engine_init(Engine *e, int size, int count, enum Policy policy)
     e->count = count;
     e->policy = policy;
     e->rng = 20261214;
+    e->pipeline.read.capacity = 192;
+    e->pipeline.cpu.capacity = 384;
+    e->pipeline.write.capacity = 64;
     for (int i = 0; i < size; ++i) {
         e->cards[i].tier = i % TIERS;
         e->cards[i].model = (i / TIERS) % MODELS;
@@ -289,19 +415,27 @@ void engine_init(Engine *e, int size, int count, enum Policy policy)
     for (int i = TREE_LEAVES - 1; i; --i) merge(e, i);
 }
 
+static void clear_jobs(Job *job)
+{
+    while (job) {
+        Job *next = job->next;
+        free(job);
+        job = next;
+    }
+}
+
 void engine_clear(Engine *e)
 {
     for (int i = 0; i < e->size; ++i)
         free(e->cards[i].job);
     for (int p = 0; p < PRIORITIES; ++p) {
-        for (int t = 0; t < TIERS; ++t) {
-            Job *job = e->pending[p][t].head;
-            while (job) {
-                Job *next = job->next;
-                free(job);
-                job = next;
-            }
-        }
+        clear_jobs(e->shadow[p].head);
+        for (int t = 0; t < TIERS; ++t) clear_jobs(e->pending[p][t].head);
+    }
+    Stage *stages[] = {&e->pipeline.read, &e->pipeline.cpu, &e->pipeline.write};
+    for (int i = 0; i < 3; ++i) {
+        clear_jobs(stages[i]->active);
+        clear_jobs(stages[i]->pending.head);
     }
 }
 
@@ -328,8 +462,18 @@ static void advance_clock(Engine *e, int64_t at)
 
 bool engine_advance(Engine *e, int64_t target, int budget)
 {
+    Pipeline *p = &e->pipeline;
+    Stage *stages[] = {&p->read, &p->cpu, &p->write};
     while (e->now <= target && budget-- > 0 && !engine_finished(e)) {
-        int64_t next = next_arrival(e);
+        int64_t next = p->sources ? p->start_ms + p->issued * 1000 / VIRTUAL_STREAMS : next_arrival(e);
+        Stage *step = NULL;
+        if (!e->count) for (int i = 0; i < 3; ++i) {
+            Job *head = stages[i]->active;
+            if (head && head->ready <= next) {
+                step = stages[i];
+                next = head->ready;
+            }
+        }
         int id = e->running ? e->heap[0] : -1;
         bool completion = id >= 0 && e->cards[id].finish <= next;
         if (completion) next = e->cards[id].finish;
@@ -348,8 +492,15 @@ bool engine_advance(Engine *e, int64_t target, int budget)
             e->wait_ms += job->wait;
             e->latency[e->completed % MAX_SAMPLES] = e->now - job->arrival;
             ++e->completed;
-            free(job);
-        } else if (!generate(e)) {
+            if (job->task_id[0]) {
+                --p->shadow_running;
+                ++p->shadow_completed;
+                free(job);
+            } else if (!e->count) stage_enter(e, &p->write, job);
+            else free(job);
+        } else if (step) {
+            stage_finish(e, step);
+        } else if (!(p->sources ? sample_stream(e) : generate(e))) {
             return false;
         }
         dispatch(e);
@@ -371,6 +522,7 @@ void engine_fault(Engine *e, int first, int span)
         ++e->failed;
         if (g->job) {
             remove_event(e, id);
+            if (g->job->task_id[0]) --e->pipeline.shadow_running;
             g->busy += e->now - g->started;
             g->job->retry = true;
             ++e->awaiting_recovery;

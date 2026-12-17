@@ -1,0 +1,226 @@
+{
+  "run": "38838ecb-527b-42c8-b1a1-e8ce03a49352",
+  "frames": 520,
+  "real_routing": {
+    "filtered": 347,
+    "candidate": 173
+  },
+  "errors": 0,
+  "classified_tokens": {
+    "count": 173,
+    "average": 6.682,
+    "minimum": 6,
+    "maximum": 12
+  },
+  "notes": {
+    "model": 10
+  },
+  "fire": {
+    "dispatch_count": 1,
+    "evidence": {
+      "task_id": "38838ecb-527b-42c8-b1a1-e8ce03a49352-U2-F24",
+      "uav_id": 2,
+      "frame_id": 24,
+      "mission": "forest",
+      "event": "fire",
+      "screen_class": "both",
+      "screen_score": 0.999989,
+      "fire_epoch": 1,
+      "contact": [
+        401.92462685271965,
+        299.7604975833373
+      ],
+      "ms": 217,
+      "screen_ms": 12
+    },
+    "phases": [
+      {
+        "phase": "standby",
+        "water_litre": 2000,
+        "time_s": 0.0
+      },
+      {
+        "phase": "takeoff",
+        "water_litre": 2000,
+        "time_s": 12.32
+      },
+      {
+        "phase": "outbound",
+        "water_litre": 2000,
+        "time_s": 18.41
+      },
+      {
+        "phase": "hover",
+        "water_litre": 2000,
+        "time_s": 35.77
+      },
+      {
+        "phase": "drop",
+        "water_litre": 1902,
+        "time_s": 36.9
+      },
+      {
+        "phase": "return",
+        "water_litre": 0,
+        "time_s": 42.7
+      },
+      {
+        "phase": "landing",
+        "water_litre": 0,
+        "time_s": 62.37
+      },
+      {
+        "phase": "refill",
+        "water_litre": 33,
+        "time_s": 70.97
+      },
+      {
+        "phase": "standby",
+        "water_litre": 2000,
+        "time_s": 76.92
+      }
+    ],
+    "scene_changes": [
+      {
+        "smoke": false,
+        "fire": false,
+        "fire_epoch": 0,
+        "tower": true,
+        "slide": true,
+        "t": 1797444205963
+      },
+      {
+        "smoke": true,
+        "fire": true,
+        "fire_epoch": 1,
+        "tower": true,
+        "slide": true,
+        "t": 1797444212491
+      },
+      {
+        "smoke": true,
+        "fire": false,
+        "fire_epoch": 0,
+        "tower": true,
+        "slide": true,
+        "t": 1797444246812
+      }
+    ]
+  },
+  "simulation": {
+    "active_samples": 180,
+    "warmup_s": 8,
+    "busy_min": 7679,
+    "busy_max": 7972,
+    "gpu_count": 10000
+  },
+  "remote": [
+    {
+      "id": 31,
+      "profile": "360-20",
+      "decoded_size": [
+        640,
+        360
+      ],
+      "decoded_frames": 94,
+      "wall_s": 4.711,
+      "fps": 19.95,
+      "motion_mps": 5.76,
+      "p95_arrival_ms": 7
+    },
+    {
+      "id": 31,
+      "profile": "720-15",
+      "decoded_size": [
+        1280,
+        720
+      ],
+      "decoded_frames": 70,
+      "wall_s": 4.703,
+      "fps": 14.88,
+      "motion_mps": 0,
+      "p95_arrival_ms": 7
+    },
+    {
+      "id": 31,
+      "profile": "720-64",
+      "decoded_size": [
+        1280,
+        720
+      ],
+      "decoded_frames": 301,
+      "wall_s": 4.709,
+      "fps": 63.92,
+      "motion_mps": 5.79,
+      "p95_arrival_ms": 17
+    },
+    {
+      "id": 26,
+      "profile": "360-20",
+      "decoded_size": [
+        640,
+        360
+      ],
+      "decoded_frames": 94,
+      "wall_s": 4.706,
+      "fps": 19.97,
+      "motion_mps": 22.33,
+      "p95_arrival_ms": 12
+    },
+    {
+      "id": 26,
+      "profile": "720-30",
+      "decoded_size": [
+        1280,
+        720
+      ],
+      "decoded_frames": 141,
+      "wall_s": 4.705,
+      "fps": 29.97,
+      "motion_mps": 16.43,
+      "p95_arrival_ms": 13
+    },
+    {
+      "id": 26,
+      "profile": "720-64",
+      "decoded_size": [
+        1280,
+        720
+      ],
+      "decoded_frames": 301,
+      "wall_s": 4.703,
+      "fps": 64.0,
+      "motion_mps": 16.0,
+      "p95_arrival_ms": 16
+    },
+    {
+      "id": 26,
+      "profile": "360-64",
+      "decoded_size": [
+        640,
+        360
+      ],
+      "decoded_frames": 301,
+      "wall_s": 4.704,
+      "fps": 63.99,
+      "motion_mps": 18.2,
+      "p95_arrival_ms": 16
+    },
+    {
+      "id": 26,
+      "profile": "360-10",
+      "decoded_size": [
+        640,
+        360
+      ],
+      "decoded_frames": 47,
+      "wall_s": 4.702,
+      "fps": 10.0,
+      "motion_mps": 21.92,
+      "p95_arrival_ms": 8
+    }
+  ],
+  "restored": 31,
+  "binary_sha256": "b2a08d8e7ad37cf1fce408a9480036751830554c4395cc7892ee8c3f1b903715",
+  "model_sha256": "7b0b79f8d4e64ac4334397c7cee4e126bc4347f5519958753cd29ba9d2c92be2"
+}

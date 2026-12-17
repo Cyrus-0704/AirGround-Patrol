@@ -40,11 +40,31 @@ def infer(body):
     inputs = processor(text=[template], images=[image], return_tensors="pt").to(device)
     if inputs.input_ids.shape[1] > 3840:
         raise ValueError("Prompt too long")
+    # Keep the fallback on the same closed set as vLLM, including the closing brace.
+    props = body["response_format"]["json_schema"]["schema"]["properties"]
+    if "description" in props:
+        with torch.inference_mode():
+            output = model.generate(**inputs, max_new_tokens=56, do_sample=False)
+        text = processor.decode(output[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
+        return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
+    events = props["event"]["enum"]
+    tokenizer = processor.tokenizer
+    prefix = inputs.input_ids.shape[1]
+    allowed = {}
+    for event in events:
+        ids = tokenizer.encode(json.dumps({"event": event}, separators=(",", ":")), add_special_tokens=False)
+        for i, token in enumerate(ids + [tokenizer.eos_token_id]):
+            allowed.setdefault(tuple(ids[:i]), set()).add(token)
+
+    def valid_tokens(_, seq):
+        return list(allowed[tuple(seq[prefix:].tolist())])
+
     with torch.inference_mode():
-        output = model.generate(**inputs, max_new_tokens=min(256, int(body.get("max_tokens", 256))),
-                                do_sample=False)
-    text = processor.decode(output[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
-    return {"choices": [{"message": {"role": "assistant", "content": text}}]}
+        output = model.generate(**inputs, max_new_tokens=min(24, int(body.get("max_tokens", 24))),
+                                do_sample=False, prefix_allowed_tokens_fn=valid_tokens)
+    text = processor.decode(output[0, prefix:], skip_special_tokens=True)
+    return {"choices": [{"message": {"role": "assistant", "content": text}}],
+            "usage": {"completion_tokens": output.shape[1] - prefix}}
 
 
 if args.stdio:

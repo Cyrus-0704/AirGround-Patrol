@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "fleet.h"
 #include <json-c/json.h>
 #include <string.h>
 

@@ -1,0 +1,373 @@
+[
+  {
+    "test": "airspace.mjs",
+    "exit_code": 0,
+    "output": [
+      "1 forest points 6 entry 495 minAGL 45.0 margin 80.2 swaps 0",
+      "2 forest points 6 entry 808 minAGL 45.0 margin 81.8 swaps 0",
+      "3 power points 26 entry 338 minAGL 61.0 margin 85.1 swaps 0",
+      "4 power points 26 entry 430 minAGL 76.6 margin 77.6 swaps 0",
+      "5 slide points 6 entry 149 minAGL 65.4 margin 78.5 swaps 0",
+      "6 slide points 6 entry 278 minAGL 79.5 margin 77.9 swaps 0",
+      "7 wildlife points 14 entry 318 minAGL 45.0 margin 71.5 swaps 1",
+      "8 wildlife points 14 entry 691 minAGL 45.1 margin 76.5 swaps 1",
+      "9 rescue cells 49 entry 457 minAGL 75.7 margin 76.9 swaps 0",
+      "10 rescue cells 49 entry 1007 minAGL 84.6 margin 80.5 swaps 0",
+      "11 forest points 6 entry 1615 minAGL 45.0 margin 78.0 swaps 0",
+      "12 forest points 6 entry 1207 minAGL 45.0 margin 76.5 swaps 0",
+      "13 forest points 6 entry 1363 minAGL 45.0 margin 59.7 swaps 0",
+      "14 forest points 6 entry 316 minAGL 71.8 margin 63.7 swaps 0",
+      "15 power points 22 entry 485 minAGL 50.5 margin 85.0 swaps 0",
+      "16 power points 22 entry 540 minAGL 69.5 margin 79.6 swaps 0",
+      "17 power points 23 entry 787 minAGL 60.9 margin 80.6 swaps 0",
+      "18 power points 23 entry 1008 minAGL 77.8 margin 81.5 swaps 0",
+      "19 slide points 6 entry 620 minAGL 45.7 margin 77.2 swaps 0",
+      "20 slide points 6 entry 531 minAGL 69.2 margin 82.8 swaps 0",
+      "21 slide points 6 entry 277 minAGL 67.8 margin 79.2 swaps 0",
+      "22 slide points 6 entry 325 minAGL 84.8 margin 78.0 swaps 0",
+      "23 rescue cells 49 entry 585 minAGL 48.5 margin 80.3 swaps 0",
+      "24 rescue cells 49 entry 696 minAGL 96.1 margin 83.2 swaps 0",
+      "25 rescue cells 49 entry 514 minAGL 79.3 margin 80.5 swaps 0",
+      "26 rescue cells 49 entry 1175 minAGL 89.7 margin 78.1 swaps 0",
+      "PASS paired patrol circuits, non-overlapping search sectors and automatic corridor limits in thunderstorm"
+    ]
+  },
+  {
+    "test": "battery.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS 1 东北站 charge on arrival 15.1 %, resumed and returned",
+      "PASS 2 东北站 charge on arrival 14.9 %, resumed and returned",
+      "PASS 3 森林基地 charge on arrival 14.1 %, resumed and returned",
+      "PASS 4 南电站 charge on arrival 16.9 %, resumed and returned",
+      "PASS 5 西侧站 charge on arrival 16.5 %, resumed and returned",
+      "PASS 6 西南站 charge on arrival 14.7 %, resumed and returned",
+      "PASS 7 西南站 charge on arrival 17.8 %, resumed and returned",
+      "PASS 8 东北站 charge on arrival 12.3 %, resumed and returned",
+      "PASS 9 北电站 charge on arrival 15.1 %, resumed and returned",
+      "PASS 10 西站 charge on arrival 15.8 %, resumed and returned",
+      "PASS 11 西北站 charge on arrival 14.5 %, resumed and returned",
+      "PASS 12 西北站 charge on arrival 14.8 %, resumed and returned",
+      "PASS 13 西南站 charge on arrival 18.1 %, resumed and returned",
+      "PASS 14 东南站 charge on arrival 16.3 %, resumed and returned",
+      "PASS 15 森林基地 charge on arrival 14.3 %, resumed and returned",
+      "PASS 16 森林基地 charge on arrival 14.2 %, resumed and returned",
+      "PASS 17 北电站 charge on arrival 16.5 %, resumed and returned",
+      "PASS 18 森林基地 charge on arrival 12.5 %, resumed and returned",
+      "PASS 19 西侧站 charge on arrival 16.9 %, resumed and returned",
+      "PASS 20 西南站 charge on arrival 15.8 %, resumed and returned",
+      "PASS 21 西侧站 charge on arrival 16.8 %, resumed and returned",
+      "PASS 22 西侧站 charge on arrival 16.7 %, resumed and returned",
+      "PASS 23 西北站 charge on arrival 15.3 %, resumed and returned",
+      "PASS 24 北电站 charge on arrival 13.4 %, resumed and returned",
+      "PASS 25 森林基地 charge on arrival 16.7 %, resumed and returned",
+      "PASS 26 东北站 charge on arrival 14.0 %, resumed and returned",
+      "PASS 7 14 ordered destinations across 1 battery swap(s)",
+      "PASS 8 14 ordered destinations across 1 battery swap(s)",
+      "PASS visiting manual aircraft, insufficient range and zero-power descent"
+    ]
+  },
+  {
+    "test": "controls.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS local late grant, blur, Ctrl+W, loss of video, page scope, fallback and Escape",
+      "PASS remote late grant, blur, Ctrl+W, loss of video, page scope, fallback and Escape",
+      "PASS controller scheduling gap, neutral recovery, device loss and timeout",
+      "PASS local R3 only resets selected camera once and respects the other pilot",
+      "PASS remote R3 only resets selected camera once and respects the other pilot"
+    ]
+  },
+  {
+    "test": "corridor.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS manual flight outside corridor and height band, hover and return at 20/60/144 Hz",
+      "PASS automatic return to cruise band from above the ceiling",
+      "PASS crossing the map edge, landing outside, taking off and returning without a snap",
+      "PASS apron area, edge, off-field landing, no auto-launch or pad snapping",
+      "PASS all 9 mission paths with gusts, manual takeover, task switch, rejoin and return",
+      "PASS lake seam, steep terrain speed and handover near bends",
+      "{",
+      "  steps: 217529,",
+      "  maxDistance: 1673.8253446826018,",
+      "  maxHeight: 300.3317555246835",
+      "}"
+    ]
+  },
+  {
+    "test": "coverage.mjs",
+    "exit_code": 0,
+    "output": [
+      "{\"duration\":1200,\"paths\":[[1,6736,495,808,112,340],[3,4813,338,430,36,26],[5,1702,149,278,114,175],[7,20578,318,691,105,765],[11,6772,1615,1207,89,966],[13,9795,1363,316,115,1275],[15,3529,485,540,36,26],[17,5597,787,1008,100,26],[19,1084,620,531,117,100],[21,2028,277,325,117,168]],\"closest\":8.72,\"when\":[15,17,21.8,172,510],\"under\":0,\"minPair\":16.84,\"allturn\":8134,\"fastturn\":2171,\"elapsed\":[[180,495,931,33,33],[360,770,931,33,33],[540,856,931,33,33],[720,912,931,33,33],[900,917,931,33,33],[1080,931,931,33,33]],\"last\":[{\"steep\":0,\"far\":671.47,\"stall\":0,\"max\":53,\"progress\":35,\"water\":85.4,\"maxTilt\":25.51},{\"steep\":0,\"far\":1197.35,\"stall\":0,\"max\":45,\"progress\":35,\"water\":830.32,\"maxTilt\":25.36},{\"steep\":0,\"far\":1291.49,\"stall\":11,\"max\":45,\"progress\":38,\"water\":535.99,\"maxTilt\":23.14},{\"steep\":0,\"far\":1131.33,\"stall\":0,\"max\":53,\"progress\":36,\"water\":755.81,\"maxTilt\":24.56},{\"steep\":0,\"far\":1259.18,\"stall\":0,\"max\":45,\"progress\":38,\"water\":1000,\"maxTilt\":24.35}],\"pylons\":[240,232,275,331,317,314,223,181,165,159,164,175,156,330,496,249,230,500,525,504,492,553,531,666,162,159,151,154,152,150,143,253,338]}",
+      "PASS 20 min storm, terrain sightlines, route spacing and ground limits"
+    ]
+  },
+  {
+    "test": "distribution.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS 20 deployments, 47 independent walkers, no actors placed at stations"
+    ]
+  },
+  {
+    "test": "feeds.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS single decoder, capture-to-draw delay, stale frames, channel isolation, clock skew, replay"
+    ]
+  },
+  {
+    "test": "flight.mjs",
+    "exit_code": 0,
+    "output": [
+      "{\"fps\":20,\"forward\":{\"y\":116.21,\"speed\":3.06,\"horizontalSpeed\":3.06,\"pitch\":-34.01,\"roll\":0,\"cameraPitch\":-39.25,\"verticalSpeed\":0},\"cruise\":{\"y\":116.21,\"speed\":21.99,\"horizontalSpeed\":21.99,\"pitch\":-6.15,\"roll\":0,\"cameraPitch\":-35.81,\"verticalSpeed\":0},\"launch\":{\"y\":116.21,\"speed\":25.43,\"horizontalSpeed\":25.43,\"pitch\":-41.93,\"roll\":0,\"cameraPitch\":-40.26,\"verticalSpeed\":0},\"boost\":{\"y\":116.21,\"speed\":43.99,\"horizontalSpeed\":43.99,\"pitch\":-19.82,\"roll\":0,\"cameraPitch\":-37.58,\"verticalSpeed\":0},\"brake\":{\"y\":116.21,\"speed\":37.73,\"horizontalSpeed\":37.73,\"pitch\":34.4,\"roll\":0,\"cameraPitch\":-30.64,\"verticalSpeed\":0},\"hover\":{\"y\":116.21,\"speed\":0,\"horizontalSpeed\":0,\"pitch\":0.01,\"roll\":0,\"cameraPitch\":-35,\"verticalSpeed\":0},\"right\":{\"y\":116.21,\"speed\":3.47,\"horizontalSpeed\":3.47,\"pitch\":0,\"roll\":-34.32,\"cameraPitch\":-35,\"verticalSpeed\":0}}",
+      "{\"fps\":30,\"forward\":{\"y\":116.21,\"speed\":3.17,\"horizontalSpeed\":3.17,\"pitch\":-34.1,\"roll\":0,\"cameraPitch\":-39.27,\"verticalSpeed\":0},\"cruise\":{\"y\":116.21,\"speed\":21.99,\"horizontalSpeed\":21.99,\"pitch\":-6.14,\"roll\":0,\"cameraPitch\":-35.8,\"verticalSpeed\":0},\"launch\":{\"y\":116.21,\"speed\":25.55,\"horizontalSpeed\":25.55,\"pitch\":-42.02,\"roll\":0,\"cameraPitch\":-40.29,\"verticalSpeed\":0},\"boost\":{\"y\":116.21,\"speed\":43.99,\"horizontalSpeed\":43.99,\"pitch\":-19.82,\"roll\":0,\"cameraPitch\":-37.58,\"verticalSpeed\":0},\"brake\":{\"y\":116.21,\"speed\":37.73,\"horizontalSpeed\":37.73,\"pitch\":34.4,\"roll\":0,\"cameraPitch\":-30.64,\"verticalSpeed\":0},\"hover\":{\"y\":116.21,\"speed\":0,\"horizontalSpeed\":0,\"pitch\":0.01,\"roll\":0,\"cameraPitch\":-35,\"verticalSpeed\":0},\"right\":{\"y\":116.21,\"speed\":3.47,\"horizontalSpeed\":3.47,\"pitch\":0,\"roll\":-34.32,\"cameraPitch\":-35,\"verticalSpeed\":0}}",
+      "{\"fps\":60,\"forward\":{\"y\":116.21,\"speed\":3.06,\"horizontalSpeed\":3.06,\"pitch\":-34.01,\"roll\":0,\"cameraPitch\":-39.25,\"verticalSpeed\":0},\"cruise\":{\"y\":116.21,\"speed\":21.99,\"horizontalSpeed\":21.99,\"pitch\":-6.15,\"roll\":0,\"cameraPitch\":-35.81,\"verticalSpeed\":0},\"launch\":{\"y\":116.21,\"speed\":25.43,\"horizontalSpeed\":25.43,\"pitch\":-41.93,\"roll\":0,\"cameraPitch\":-40.26,\"verticalSpeed\":0},\"boost\":{\"y\":116.21,\"speed\":43.99,\"horizontalSpeed\":43.99,\"pitch\":-19.82,\"roll\":0,\"cameraPitch\":-37.58,\"verticalSpeed\":0},\"brake\":{\"y\":116.21,\"speed\":37.73,\"horizontalSpeed\":37.73,\"pitch\":34.4,\"roll\":0,\"cameraPitch\":-30.64,\"verticalSpeed\":0},\"hover\":{\"y\":116.21,\"speed\":0,\"horizontalSpeed\":0,\"pitch\":0.01,\"roll\":0,\"cameraPitch\":-35,\"verticalSpeed\":0},\"right\":{\"y\":116.21,\"speed\":3.47,\"horizontalSpeed\":3.47,\"pitch\":0,\"roll\":-34.32,\"cameraPitch\":-35,\"verticalSpeed\":0}}",
+      "{\"fps\":144,\"forward\":{\"y\":116.15,\"speed\":3.04,\"horizontalSpeed\":3.04,\"pitch\":-34.03,\"roll\":0,\"cameraPitch\":-39.24,\"verticalSpeed\":0},\"cruise\":{\"y\":116.15,\"speed\":21.99,\"horizontalSpeed\":21.99,\"pitch\":-6.15,\"roll\":0,\"cameraPitch\":-35.81,\"verticalSpeed\":0},\"launch\":{\"y\":116.15,\"speed\":25.41,\"horizontalSpeed\":25.41,\"pitch\":-41.94,\"roll\":0,\"cameraPitch\":-40.26,\"verticalSpeed\":0},\"boost\":{\"y\":116.15,\"speed\":43.99,\"horizontalSpeed\":43.99,\"pitch\":-19.82,\"roll\":0,\"cameraPitch\":-37.58,\"verticalSpeed\":0},\"brake\":{\"y\":116.15,\"speed\":37.75,\"horizontalSpeed\":37.75,\"pitch\":34.41,\"roll\":0,\"cameraPitch\":-30.64,\"verticalSpeed\":0},\"hover\":{\"y\":116.15,\"speed\":0,\"horizontalSpeed\":0,\"pitch\":0.01,\"roll\":0,\"cameraPitch\":-35,\"verticalSpeed\":0},\"right\":{\"y\":116.15,\"speed\":3.44,\"horizontalSpeed\":3.44,\"pitch\":0,\"roll\":-34.32,\"cameraPitch\":-35,\"verticalSpeed\":0}}",
+      "forest 1 waypoints 6 return LANDED",
+      "forest 2 waypoints 6 return LANDED",
+      "forest 3 waypoints 6 return LANDED",
+      "power 1 waypoints 26 return LANDED",
+      "power 2 waypoints 22 return LANDED",
+      "power 3 waypoints 23 return LANDED",
+      "slide 1 waypoints 6 return LANDED",
+      "slide 2 waypoints 6 return LANDED",
+      "slide 3 waypoints 6 return LANDED"
+    ]
+  },
+  {
+    "test": "gamepad.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS lane visibility independent of aircraft selection",
+      "PASS interrupted inward hold, diagonal 3-second launch and neutral gate",
+      "PASS A/B vertical, right stick gimbal, RB/LB yaw",
+      "PASS R3 resets once per click, preserves flight and allows subsequent panning",
+      "PASS left stick / RT / LT speeds [ '6.79', '21.99', '43.99', '0.00' ]",
+      "PASS R3 aligns to aircraft heading during auto patrol without taking control",
+      "PASS Y cruise, X return, manual re-entry, disconnect and neutral reconnect",
+      "PASS B plus left stick during descent; no Y launch after touchdown or disconnect",
+      "PASS manual touchdown away from base and relaunch at the landing point",
+      "PASS local input, no stale echo, hold, recovery and lease expiry",
+      "PASS 60 seconds local with ownership updates only, then revocation",
+      "PASS left stick does not import 27 degree gimbal pan, right stick turns chase camera"
+    ]
+  },
+  {
+    "test": "ground-path.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS station obstacle, whole-edge path check and river separation",
+      "PASS 27 autonomous patrol and dock return after 8 cells",
+      "PASS 28 autonomous patrol and dock return after 7 cells",
+      "PASS 29 autonomous patrol and dock return after 8 cells",
+      "PASS 30 autonomous patrol and dock return after 8 cells",
+      "PASS 31 autonomous patrol and dock return after 8 cells"
+    ]
+  },
+  {
+    "test": "helicopter.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS 12 squall flights, all at 18 m/s, landed water range 1946 2000",
+      "PASS actual ground impact required, stale incident, off-target, abort, return and refill",
+      "PASS one pending dispatch, servicing and re-launch"
+    ]
+  },
+  {
+    "test": "hud.mjs",
+    "exit_code": 0,
+    "output": [
+      "KeyD heading 9.0 display bank 34.3",
+      "KeyA heading 9.0 display bank -34.3",
+      "KeyE heading 42.0 display bank 0.0",
+      "KeyQ heading 336.0 display bank 0.0",
+      "PASS right and left roll pointer, ladder slope, upright labels, isolated yaw"
+    ]
+  },
+  {
+    "test": "navigation.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS ten pairs keep opposite patrol directions and camera sweeps",
+      "PASS 7 autonomously selected destinations without a sighting",
+      "PASS 8 270 tracking samples, closest 42.4 m, loss and rejoin",
+      "PASS 9 270 tracking samples, closest 41.2 m, loss and rejoin",
+      "PASS 28 270 tracking samples, closest 11.2 m, loss and rejoin",
+      "PASS 30 270 tracking samples, closest 10.7 m, loss and rejoin",
+      "PASS 1 lightning alone produced no fire report, observed fire, continued patrol",
+      "PASS 2 lightning alone produced no fire report, observed fire, continued patrol",
+      "PASS dispatch priority, water exclusion, battery reserve, duplicate suppression and pilot override",
+      "PASS battery diversion takes priority over active air and ground follow-ups"
+    ]
+  },
+  {
+    "test": "rotation.mjs",
+    "exit_code": 0,
+    "output": [
+      "{",
+      "  nearest: 8.724180789062974,",
+      "  encounter: [ 15, 17, 21.8 ],",
+      "  planned: 96,",
+      "  forced: 0,",
+      "  arrivals: 91,",
+      "  peak: 6,",
+      "  empty: 0,",
+      "  minRescue: 4,",
+      "  minRemaining: 18.633972750348402,",
+      "  maxError: 1.4932922499530032,",
+      "  swaps: [",
+      "    3, 4, 3, 3, 4, 4, 4, 4,",
+      "    4, 4, 3, 3, 4, 3, 3, 3,",
+      "    3, 4, 4, 3, 3, 3, 4, 4,",
+      "    4, 4",
+      "  ]",
+      "}",
+      "PASS coordinated service, nearest pad and patrol handover rain"
+    ]
+  },
+  {
+    "test": "route-selector.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS five missions, area selection and independent pilot selection for 31 devices"
+    ]
+  },
+  {
+    "test": "rover.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS UGV-01 wildlife search, tracking, diversion, swap, resume, return",
+      "PASS UGV-02 wildlife search, tracking, diversion, swap, resume, return",
+      "PASS UGV-03 wildlife search, tracking, diversion, swap, resume, return",
+      "PASS UGV-04 rescue search, tracking, diversion, swap, resume, return",
+      "PASS UGV-05 rescue search, tracking, diversion, swap, resume, return",
+      "PASS local forward, steer, camera, brake, reverse, stale lease and input timeout",
+      "PASS remote forward, steer, camera, brake, reverse, stale lease and input timeout"
+    ]
+  },
+  {
+    "test": "sites.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS 234 aircraft pads, 5 garages, heliport, depot, substation, road edge 3.13 m"
+    ]
+  },
+  {
+    "test": "tower.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS fixed foundation, folding bay, insulators, terrain contact and conductor clearance 0.151 m"
+    ]
+  },
+  {
+    "test": "valley.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS Songlin: downhill channel, continuous deposit, wider fan, road crossing and inspection routes"
+    ]
+  },
+  {
+    "test": "waypoints.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS forest 1 6 points, two automatic loops, manual guidance, handover, return",
+      "PASS forest 2 6 points, two automatic loops, manual guidance, handover, return",
+      "PASS forest 3 6 points, two automatic loops, manual guidance, handover, return",
+      "PASS power 1 26 points, two automatic loops, manual guidance, handover, return",
+      "PASS power 2 22 points, two automatic loops, manual guidance, handover, return",
+      "PASS power 3 23 points, two automatic loops, manual guidance, handover, return",
+      "PASS slide 1 6 points, two automatic loops, manual guidance, handover, return",
+      "PASS slide 2 6 points, two automatic loops, manual guidance, handover, return",
+      "PASS slide 3 6 points, two automatic loops, manual guidance, handover, return"
+    ]
+  },
+  {
+    "test": "weather.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS easterly gust, west drift (m) 0.345 correction bank (degrees) 17.520",
+      "PASS terrain clearance, water surface and 72 gusty takeoffs and landings"
+    ]
+  },
+  {
+    "test": "wind.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS drift, yaw bounds, neutral sticks, full brake, keyboard and gamepad {",
+      "  head: {",
+      "    east: 5.955471523077421,",
+      "    north: 201.52414518382494,",
+      "    charge: 98.90873583269416,",
+      "    peakYaw: 3.998998379963041,",
+      "    variation: 10.350595029226184",
+      "  },",
+      "  calm: {",
+      "    east: 0,",
+      "    north: 222.50375537717258,",
+      "    charge: 99.07427895115892,",
+      "    peakYaw: 0,",
+      "    variation: 0",
+      "  },",
+      "  tail: {",
+      "    east: 2.2195409129300003,",
+      "    north: 256.89054422938085,",
+      "    charge: 99.16276039781168,",
+      "    peakYaw: 3.9993905454800824,",
+      "    variation: 7.896689412801635",
+      "  },",
+      "  east: {",
+      "    east: -24.93329385195966,",
+      "    north: 230.63675314699947,",
+      "    charge: 99.05526736557213,",
+      "    peakYaw: 3.9973720469754426,",
+      "    variation: 7.943536046326577",
+      "  },",
+      "  west: {",
+      "    east: 35.51309197435003,",
+      "    north: 228.00997692426125,",
+      "    charge: 99.00302869525159,",
+      "    peakYaw: 3.980677551924771,",
+      "    variation: 6.816169220605755",
+      "  }",
+      "}"
+    ]
+  },
+  {
+    "test": "wind3d.mjs",
+    "exit_code": 0,
+    "output": [
+      "PASS eight sectors, shear, vertical flow, brake hold and thunderstorm {",
+      "  air: {",
+      "    east: -25.01443933351044,",
+      "    north: 230.54240403730603,",
+      "    yaw: -3.9904746311226518,",
+      "    heightRange: 10.338075212704837,",
+      "    slip: 0",
+      "  },",
+      "  hold: {",
+      "    east: -0.0855834587470099,",
+      "    north: -0.07072779381132932,",
+      "    yaw: 0,",
+      "    heightRange: 0.2721984514758162,",
+      "    slip: 0",
+      "  },",
+      "  east: {",
+      "    east: -16.547812139870416,",
+      "    north: 48.73576871825003,",
+      "    yaw: -23.470762816908064,",
+      "    heightRange: 1.3530083685329117,",
+      "    slip: 0.9806877404552116",
+      "  },",
+      "  west: {",
+      "    east: 16.773227503723092,",
+      "    north: 47.75615027322351,",
+      "    yaw: 26.430484097843134,",
+      "    heightRange: 2.252016040904053,",
+      "    slip: 0.9163667682902047",
+      "  }",
+      "}"
+    ]
+  }
+]

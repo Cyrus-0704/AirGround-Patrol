@@ -1,7 +1,9 @@
 import * as T from '/assets/three.module.js'
 import {GLTFLoader} from '/assets/GLTFLoader.js'
-import {height, roadX, towers, villages, slideZ, debrisDepth, laneX, base,riverX,riverWidth,lakes,waterLevel} from '/assets/terrain.js'
+import {height, surfaceHeight, roadX, villages, slideZ, debrisDepth, laneX, base,riverX,riverWidth,lakes,waterLevel} from '/assets/terrain.js'
 import {surface} from './landscape.js'
+import {depot} from '/assets/stations.js'
+import {bases,damagedTower,attachments,towerPoint,fallAngle,restingAngle,hangingEnd,wireHeight} from '/assets/tower.js'
 
 const loader = new GLTFLoader()
 const v = (x,y,z) => new T.Vector3(x,y,z)
@@ -50,7 +52,7 @@ function settlements(scene,random) {
   const homes=[], fields=[], blocks=[], colors=[]
   const tint=['#a6a667','#788e55','#657948','#ab995f','#7f6951','#98a066']
   const dummy=new T.Object3D()
-  for(const [dx,dz] of [[27,11],[22,-25],[-18,-33]]) {
+  for(const [dx,dz] of depot.lodges) {
     dummy.position.set(base[0]+dx,20.07,base[1]+dz)
     dummy.scale.set(1.35,1.22,1.32)
     dummy.rotation.y=dx<0?Math.PI:0
@@ -200,72 +202,140 @@ function grid(scene) {
   }
   const concrete=new T.MeshLambertMaterial({color:0xa3a197})
   const insulator=new T.MeshStandardMaterial({color:0x4d7573,roughness:.31})
-  const beams=[],feet=[],glass=[]
+  const beams=[],upper=[],glass=[],lower=[]
+  function strut(a,b,r,bottom=false) {
+    const m=between(a,b,r)
+    beams.push(m)
+    if(bottom)lower.push({a,b,r})
+    else upper.push(m)
+  }
   const sections=[[0,5],[8,3.6],[18,2.1],[27,1.45],[35,.55],[40,.13]]
   for(let k=1;k<sections.length;k++) {
     const [lo,r0]=sections[k-1],[hi,r1]=sections[k]
     for (const sign of [-1,1]) for(const side of [-1,1]) {
       const a=v(sign*r0,lo,side*r0),b=v(sign*r1,hi,side*r1)
-      beams.push(between(a,b,k<4?.18:.14))
-      beams.push(between(a,v(-sign*r1,hi,side*r1),.09))
-      beams.push(between(a,v(sign*r1,hi,-side*r1),.09))
-      if(sign===1) beams.push(between(b,v(-r1,hi,side*r1),.12))
-      if(side===1) beams.push(between(b,v(sign*r1,hi,-r1),.12))
-      if(k===1) feet.push(between(v(a.x,-5,a.z),v(a.x,1,a.z),.73))
+      strut(a,b,k<4?.18:.14,k===1)
+      strut(a,v(-sign*r1,hi,side*r1),.09,k===1)
+      strut(a,v(sign*r1,hi,-side*r1),.09,k===1)
+      if(sign===1)strut(b,v(-r1,hi,side*r1),.12)
+      if(side===1)strut(b,v(sign*r1,hi,-r1),.12)
     }
   }
   for(const y of [26,33]) for(const sign of [-1,1]) {
     const reach=y===26?10:8
     const end=v(sign*reach,y,0)
     for(const dz of [-1,1]) {
-      beams.push(between(v(0,y,dz*1.2),end,.19))
-      beams.push(between(v(0,y+3,dz),end,.13))
+      strut(v(0,y,dz*1.2),end,.19)
+      strut(v(0,y+3,dz),end,.13)
     }
     for(let i=1;i<8;i++) {
       glass.push(between(v(end.x,y-i*.26,0),v(end.x,y-i*.26-.16,0),.34))
     }
   }
   const cylinder=new T.CylinderGeometry(1,1,1,5)
-  const mark=13 // Representative incident location, close to the base.
-  const foundations=towers.map(([x,z])=>v(x,height(x,z),z))
+  const mark=damagedTower
+  const foundations=bases.map(p=>v(...p)),base=foundations[mark]
+  const feet=[]
+  for(const [x,y,z] of bases)for(const i of [-5,5])for(const j of [-5,5]) {
+    const u=x+i,w=z+j
+    feet.push(between(v(u,surfaceHeight(u,w)-.42,w),v(u,y+.12,w),.76))
+  }
+  scene.add(instances(cylinder,concrete,feet))
   const baseTransforms=foundations.map(p=>new T.Matrix4().makeTranslation(p.x,p.y,p.z))
   baseTransforms.splice(mark,1)
-  for (const [parts,material] of [[beams,steel],[feet,concrete],[glass,insulator]]) {
-    // Cull sections of the six-kilometre line outside the lens as a unit.
+  for (const [parts,material] of [[beams,steel],[glass,insulator]]) {
     for(let i=0;i<baseTransforms.length;i+=5) {
       const refs=baseTransforms.slice(i,i+5).flatMap(root=>parts.map(m=>root.clone().multiply(m)))
       scene.add(instances(cylinder,material,refs))
     }
-    plane.add(instances(cylinder,material,parts))
   }
-  plane.position.copy(foundations[mark])
-  scene.add(plane)
-  let lines
-  function change(tilted) {
-    plane.rotation.z=tilted?-.57:0
-    if(lines) {
-      scene.remove(lines)
-      lines.geometry.dispose()
+  const folded=new T.InstancedMesh(cylinder,steel,lower.length*2)
+  const strings=new T.InstancedMesh(cylinder,insulator,glass.length)
+  folded.frustumCulled=strings.frustumCulled=false
+  plane.add(instances(cylinder,steel,upper))
+  plane.name='Tower crown'
+  folded.name='Tower lower bay'
+  strings.name='Tower insulators'
+  scene.add(plane,folded,strings)
+  const point=(a,p)=>v(...towerPoint(a,p.x,p.y,p.z))
+  function span(points,a,b,sag,steps) {
+    let prev=a
+    for(let k=1;k<=steps;k++) {
+      const t=k/steps,next=a.clone().lerp(b,t)
+      next.y=wireHeight(next.x,next.y,next.z,sag,t)
+      points.push(prev,next)
+      prev=next
     }
+  }
+  const normalEnd=(i,x,h)=>foundations[i].clone().add(v(x,h-(x?2:0),0))
+  const fixed=[]
+  for(const [x,h] of attachments)for(let i=1;i<bases.length;i++)
+    if(i!==mark && i!==mark+1)span(fixed,normalEnd(i-1,x,h),normalEnd(i,x,h),4.25,22)
+  const far=conductors(fixed)
+  scene.add(far)
+  let lines,elapsed=0
+  const state={angle:0,focus:v(),set,update}
+  function pose(a) {
+    state.angle=a
+    state.focus.set(...towerPoint(a,0,24))
+    plane.rotation.z=-a
+    plane.position.set(...towerPoint(a,0,0))
+    let n=0
+    for(const {a:foot,b:joint,r} of lower) {
+      const start=foot.clone().add(base),end=point(a,joint)
+      // A shortening strut folds outwards at its midpoint. Preserve both
+      // endpoints and the original total length in compression.
+      const middle=start.clone().lerp(end,.5)
+      const kink=.5*Math.sqrt(Math.max(0,foot.distanceToSquared(joint)-start.distanceToSquared(end)))
+      const side=v(end.z-start.z,0,start.x-end.x).normalize()
+      if(side.x*foot.x+side.z*foot.z<0)side.negate()
+      middle.addScaledVector(side,kink)
+      folded.setMatrixAt(n++,between(start,middle,r))
+      folded.setMatrixAt(n++,between(middle,end,r))
+    }
+    n=0
     const points=[]
-    for(const [x,h] of [[-10,24],[10,24],[-8,31],[8,31],[0,40]]) {
-      const ends=foundations.map((p,i)=>v(x,h,0).applyAxisAngle(v(0,0,1),i===mark?plane.rotation.z:0).add(p))
-      for(let n=1;n<ends.length;n++) {
-        let prev=ends[n-1]
-        for(let k=1;k<=12;k++) {
-          const t=k/12
-          const next=ends[n-1].clone().lerp(ends[n],t)
-          next.y-=t*(1-t)*(tilted && (n===mark || n===mark+1) ? 44 : 17)
-          points.push(prev,next)
-          prev=next
+    for(const [x,h] of attachments) {
+      const end=v(...hangingEnd(x,h,a))
+      if(x) {
+        const tip=v(...towerPoint(a,x,h))
+        for(let k=1;k<8;k++)strings.setMatrixAt(n++,between(
+          tip.clone().lerp(end,k*.13),tip.clone().lerp(end,k*.13+.08),.34))
+      }
+      const sag=4.25+7.8*Math.sin(a)
+      for(const i of [mark-1,mark+1])span(points,normalEnd(i,x,h),end,sag,52)
+    }
+    folded.instanceMatrix.needsUpdate=strings.instanceMatrix.needsUpdate=true
+    if(!lines) {
+      lines=conductors(points,far.material)
+      lines.name='Tower spans'
+      lines.frustumCulled=false
+      scene.add(lines)
+    } else {
+      const {position,tangent3}=lines.geometry.attributes
+      for(let i=0;i<points.length;i+=2) {
+        const from=points[i],to=points[i+1]
+        for(let k=0;k<4;k++) {
+          const p=k<2?from:to
+          position.setXYZ(2*i+k,p.x,p.y,p.z)
+          tangent3.setXYZ(2*i+k,to.x-from.x,to.y-from.y,to.z-from.z)
         }
       }
+      position.needsUpdate=tangent3.needsUpdate=true
     }
-    lines=conductors(points,lines?.material)
-    scene.add(lines)
   }
-  change(false)
-  return change
+  function set(tilted,animated=false) {
+    elapsed=animated && tilted?0:Infinity
+    pose(tilted && !animated?restingAngle:0)
+  }
+  function update(dt) {
+    if(!Number.isFinite(elapsed))return
+    elapsed+=dt
+    pose(fallAngle(elapsed))
+    if(elapsed>=3.65)elapsed=Infinity
+  }
+  set(false)
+  return state
 }
 
 function landslide(scene,random) {
@@ -384,27 +454,32 @@ function riverBanks(scene,random) {
 export function infrastructure(scene, random) {
   settlements(scene, random)
   riverBanks(scene,random)
-  const setTilt=grid(scene)
+  const tower=grid(scene)
   const debris=landslide(scene,random)
   return {
-    tilted:false, debris,
-    toggleTower() { this.tilted=!this.tilted; setTilt(this.tilted) },
+    tilted:false, debris,tower,
+    toggleTower(animated=false) { this.tilted=!this.tilted; tower.set(this.tilted,animated) },
     clear() { if(this.tilted)this.toggleTower(); debris.visible=false }
   }
 }
 
-export function attachAircraft(birds,colors) {
-  return loader.loadAsync('/assets/nature/linxun-uav.glb').then(({scene:body})=>{
-    for(const [i,bird] of birds.entries()) {
-      const copy=body.clone()
+export function attachAircraft(vehicles,colors,airCount) {
+  async function attach(file,start,end,rover) {
+    const {scene:body}=await loader.loadAsync('/assets/nature/linxun-'+file+'.glb')
+    for(let i=start;i<end;i++) {
+      const vehicle=vehicles[i], copy=body.clone()
+      const marking=new T.MeshBasicMaterial({color:colors[i]})
       copy.traverse(part=>{
         if(!part.isMesh) return
         part.castShadow=part.receiveShadow=true
-        if(part.material.name==='Aircraft marking') {
-          part.material=new T.MeshBasicMaterial({color:colors[i]})
-        }
+        if(part.material.name===(rover?'Rover marking':'Aircraft marking')) part.material=marking
       })
-      bird.root.add(copy)
+      if(rover) {
+        vehicle.head=copy.getObjectByName('CameraRig')
+        vehicle.wheels=['FL','FR','RL','RR'].map(name=>copy.getObjectByName('Wheel_'+name))
+      }
+      vehicle.root.add(copy)
     }
-  })
+  }
+  return Promise.all([attach('uav',0,airCount,false),attach('ugv',airCount,vehicles.length,true)])
 }

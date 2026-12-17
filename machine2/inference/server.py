@@ -7,23 +7,6 @@ import subprocess
 import sys
 
 
-def normalize(result):
-    # Priority and review are application policy. Only the VLM supplies the event and evidence.
-    if "error" in result:
-        return result
-    message = result["choices"][0]["message"]
-    text = message["content"]
-    obj = json.loads(text[text.index("{"):text.rindex("}") + 1])
-    priority = {"fire": "P0", "both": "P0", "smoke": "P1", "unknown": "P2", "normal": "P3", "fog": "P3",
-                "tilted": "P1", "upright": "P3", "not_visible": "P2", "landslide": "P1"}
-    if not isinstance(obj.get("evidence"), str) or not obj["evidence"].strip():
-        raise ValueError("Missing visual evidence")
-    obj.update(priority=priority[obj["event"]], review=priority[obj["event"]] != "P3",
-               confidence=obj.get("confidence") or "unknown")
-    message["content"] = json.dumps(obj, ensure_ascii=False)
-    return result
-
-
 def serve(infer):
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status, obj):
@@ -45,7 +28,7 @@ def serve(infer):
                 size = int(self.headers.get("Content-Length", -1))
                 if not 0 < size < 4 * 1024 * 1024:
                     return self.respond(413, {})
-                result = normalize(infer(json.loads(self.rfile.read(size))))
+                result = infer(json.loads(self.rfile.read(size)))
             except Exception as exc:
                 print(str(exc)[:200], file=sys.stderr)
                 return self.respond(400, {"error": type(exc).__name__})

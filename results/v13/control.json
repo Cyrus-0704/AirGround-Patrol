@@ -1,0 +1,122 @@
+[
+  {
+    "owner": "local",
+    "id": 31,
+    "mode": "MANUAL",
+    "dist": 7.41,
+    "yaw": 108.87,
+    "pan": 77.9699999999998,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "local",
+    "id": 27,
+    "mode": "MANUAL",
+    "dist": 2.91,
+    "yaw": 106.96,
+    "pan": 78.13799999713865,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "local",
+    "id": 28,
+    "mode": "MANUAL",
+    "dist": 2.7,
+    "yaw": 104.95,
+    "pan": 78.36000000000013,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "local",
+    "id": 29,
+    "mode": "MANUAL",
+    "dist": 4.72,
+    "yaw": 112.76,
+    "pan": 78.40199999928313,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "local",
+    "id": 30,
+    "mode": "MANUAL",
+    "dist": 7.43,
+    "yaw": 104.74,
+    "pan": 77.69399999856944,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "local",
+    "id": 1,
+    "mode": "MANUAL",
+    "dist": 29.18,
+    "yaw": 78.55,
+    "pan": 58.99050000160932,
+    "reset": 0,
+    "angle": 35
+  },
+  {
+    "owner": "remote",
+    "id": 31,
+    "mode": "MANUAL",
+    "dist": 2.54,
+    "yaw": 110.64,
+    "pan": 74.89199999928496,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "remote",
+    "id": 27,
+    "mode": "MANUAL",
+    "dist": 2.26,
+    "yaw": 111.73,
+    "pan": 78.01199999928497,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "remote",
+    "id": 28,
+    "mode": "MANUAL",
+    "dist": 2.32,
+    "yaw": 102.48,
+    "pan": 77.20199999928468,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "remote",
+    "id": 29,
+    "mode": "MANUAL",
+    "dist": 2.94,
+    "yaw": 112.56,
+    "pan": 78.03600000143001,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "remote",
+    "id": 30,
+    "mode": "MANUAL",
+    "dist": 2.68,
+    "yaw": 97.78,
+    "pan": 74.95799999713904,
+    "reset": 0,
+    "angle": 3
+  },
+  {
+    "owner": "remote",
+    "id": 1,
+    "mode": "MANUAL",
+    "dist": 2.25,
+    "yaw": 69.63,
+    "pan": 56.28150000214576,
+    "reset": 0,
+    "angle": 35
+  }
+]

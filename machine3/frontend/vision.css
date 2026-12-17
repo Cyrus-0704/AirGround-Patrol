@@ -236,7 +236,7 @@
   .visionMain { grid-row:1; grid-template-rows:40px minmax(0,1fr); border-right:0; border-bottom:1px solid var(--line); }
   .visionSplit > .heading { grid-column:1; grid-row:2; }
   .visionSplit #eventTable { grid-column:1; grid-row:3; }
-  .visionSplit #eventTable table { min-width:570px; }
+  .visionSplit #eventTable table { min-width:0; }
   .visionMain .visionResult { grid-template-columns:minmax(0,min(38%,166px)) minmax(0,1fr); }
   #pilot.focus .visionOverlay { top:auto; bottom:119px; left:9px; max-width:55%; }
 }
@@ -261,4 +261,55 @@
   .visionHeader{padding-inline:10px}
   .visionSplit #eventTable :is(td,th){padding-block:3px}
 }
-
+/* The overview can be resized independently of the browser. Keep the full
+   image visible and reserve the final row for its source and timestamp. */
+@media(min-width:961px){
+  .visionSplit .visionMain{container:result / size;grid-template-rows:minmax(38px,calc(var(--bar) - 5px)) minmax(0,1fr)}
+  .visionSplit #eventTable{container:history / inline-size}
+  .visionSplit .visionMain .visionPicture{aspect-ratio:16/9;align-self:center;width:100%;max-height:100%}
+  .visionSplit .visionSource{font-size:11px;padding:8px 6px 4px}
+  .visionSplit .visionMain .visionResult{gap:10px}
+  .visionSplit .visionMeta{white-space:nowrap}
+  @container result (min-height:205px) and (max-width:510px){
+    .visionSplit .visionMain .visionResult{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:7px}
+    .visionSplit .visionMain .visionPicture{max-width:100%;justify-self:center;height:100%;width:auto}
+    .visionSplit .visionEvidence{-webkit-line-clamp:1}
+    .visionSplit .visionCopy{gap:3px}
+  }
+  @container result (width<360px){
+    .visionHeader{gap:6px;padding:0 10px}
+    .visionModel{display:none}
+    .visionMain .visionResult{padding:7px 10px}
+    .visionMeta{font-size:11px}
+    .visionTime{font-size:12px}
+  }
+  @container result (width<281px) or (height<175px){
+    .visionMeta{display:none}
+    .visionCopy{gap:4px}
+    .visionEvidence{font-size:12px}
+    .visionRow strong{font-size:14px}
+    .visionTime{font-size:11px}
+  }
+  @container history (width<700px){
+    .visionSplit #eventTable :is(td,th){font-size:12px;padding-inline:6px}
+    .visionSplit #eventTable .tag{font-size:11px}
+  }
+  @container history (width<655px){
+    .visionSplit #eventTable :is(td,th):nth-child(4){display:none}
+  }
+  @container history (width<545px){
+    .visionSplit #eventTable :is(td,th):nth-child(5){display:none}
+    .visionSplit #eventTable :is(td,th):first-child{padding-left:8px}
+  }
+}
+@media(max-width:650px){
+  #historyDialog table{min-width:0;table-layout:fixed}
+  :is(.visionSplit,#historyDialog) #eventTable :is(td,th):is(:nth-child(4),:nth-child(5),:nth-child(6)){display:none}
+  :is(.visionSplit,#historyDialog) #eventTable :is(td,th){font-size:12px;padding-inline:4px;overflow:hidden;text-overflow:ellipsis}
+  :is(.visionSplit,#historyDialog) #eventTable th:nth-child(1){width:21%}
+  :is(.visionSplit,#historyDialog) #eventTable th:nth-child(2){width:29%;min-width:0}
+  :is(.visionSplit,#historyDialog) #eventTable th:nth-child(3){width:27%}
+  :is(.visionSplit,#historyDialog) #eventTable th:nth-child(7){width:23%}
+  :is(.visionSplit,#historyDialog) #eventTable .tag{font-size:11px;padding-inline:4px}
+  :is(.visionSplit,#historyDialog) #eventTable button.plain{padding-inline:0;font-size:12px}
+}

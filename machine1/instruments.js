@@ -1,5 +1,6 @@
 import {targetLabel} from '../assets/terrain.js'
-// HUD is composed over the display only. The three clean video feeds never contain controls.
+import {windLabel} from '../assets/weather.js'
+// The HUD is drawn only over the display, never over a transmitted camera feed.
 const headings=['北','东北','东','东南','南','西南','西','西北']
 const angle=n=>((n%360)+360)%360
 const wrap=n=>angle(n+180)-180
@@ -41,9 +42,9 @@ export function instruments(compass,altimeter) {
   return function show(drone,mode,viewYaw) {
     const state=drone.state
     const yaw=angle(viewYaw)
-    const home=state.homeLeg
+    const home=state.homeLeg || state.station
     const {distance,direction,relative}=guidance(drone,yaw)
-    text('navTarget',targetLabel(state)+(home?'':' / '+drone.route.length))
+    text('navTarget',targetLabel(state)+(home||state.reentry||state.navigation||drone.route.length===1?'':' / '+drone.route.length))
     text('navDistance',distance<1000 ? Math.round(distance)+' m':(distance/1000).toFixed(2)+' km')
     text('compassText',direction===null?'已到达':headings[Math.round(direction/45)%8]+' · '+Math.round(direction)%360+'°')
     const arrow=document.getElementById('routeArrow')
@@ -51,7 +52,7 @@ export function instruments(compass,altimeter) {
     arrow.style.transform='rotate('+(relative??0)+'deg)'
     const wind=state.windDir
     document.getElementById('windArrow').style.transform='rotate('+wrap(wind+180-yaw)+'deg)'
-    text('windAtCraft',state.windSpeed>.05 ? headings[Math.round(wind/45)%8]+'风  '+state.windSpeed.toFixed(1)+' m/s' : '静风')
+    text('windAtCraft',windLabel(state))
     text('elapsed',[Math.floor(state.flightSeconds/60),Math.floor(state.flightSeconds%60)].map(v=>String(v).padStart(2,'0')).join(':'))
     text('vertical',Math.abs(state.verticalSpeed)<.05 ? '0.0' : (state.verticalSpeed>0 ? '+' : '')+state.verticalSpeed.toFixed(1))
     text('groundSpeed',state.horizontalSpeed.toFixed(1))

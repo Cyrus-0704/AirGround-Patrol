@@ -11,4 +11,14 @@ https://github.com/maruta/drone-playground/blob/main/static/model/drone.glb
 请在展示或分发时保留原作者、原作链接、许可链接和改动说明。
 
 林巡-UAV.blend 是基于上述 GLB 制作的 Blender 场景，含四个独立旋翼。选择 UAV 下的模型可编辑，Studio 集合仅供渲染。
-aircraft.glb 适配本项目 machine1 的跟随视角。桨叶由 forest.js 绘制，机队颜色由 infrastructure.js 通过 Aircraft marking 材质设置。该文件不含展示场景的地面、灯光、相机或固定桨叶。
+linxun-uav.glb 适配本项目 machine1 的跟随视角。桨叶由 forest.js 绘制，机队颜色由 infrastructure.js 通过 Aircraft marking 材质设置。该文件不含展示场景的地面、灯光、相机或固定桨叶。
+
+林巡 UGV 探测车
+
+底盘采用 Clearpath Robotics 的 Husky 移动机器人，原始模型见 husky_description/meshes。
+https://github.com/husky/husky/tree/41e15d283a8d955938204e79554a875264417bb9/husky_description/meshes
+Copyright 2021 Clearpath Robotics Inc.，BSD 3-Clause，许可全文见同目录 husky-LICENSE.txt。
+采用 base_link、top_chassis、bumper、wheel 和 user_rail，调整场景比例、材质、车体朝向和网格精度。
+增加传感器云台、三镜头、灯组、护板、天线和项目标志。车队色使用 Rover marking 材质。
+scripts/blender/林巡-UGV.blend 保留可编辑部件与独立的 Studio 展示集合。linxun-ugv.glb 只导出车体，使用 gltfpack 优化。
+四个 Wheel_FL、Wheel_FR、Wheel_RL、Wheel_RR 轮轴由实际行程和转角驱动。CameraRig 对应 1.18 米高的车载相机。

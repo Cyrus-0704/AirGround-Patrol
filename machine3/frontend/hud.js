@@ -1,5 +1,6 @@
 import {$, text, num, unit} from './ui.js';
 import {routeHint} from '../../assets/route-layers.js';
+import {windLabel} from '../../assets/weather.js';
 
 const rad = Math.PI/180;
 const wrap = angle => (angle % 360 + 360) % 360;
@@ -22,8 +23,9 @@ function duration(seconds) {
 
 // Bearings use the same north (-Z), east (+X) convention as the flight engine.
 export function homeVector(p) {
-  if (!p?.home || ![p.x,p.z,...p.home].every(valid)) return {};
-  const dx = p.home[0]-p.x, dz = p.home[1]-p.z;
+  const end=p?.pad ?? p?.reentry ?? p?.home;
+  if (!end || ![p.x,p.z,...end].every(valid)) return {};
+  const dx = end[0]-p.x, dz = end[1]-p.z;
   const distance = Math.hypot(dx,dz);
   return {distance,bearing:distance < 1 ? null : wrap(Math.atan2(dx,-dz)/rad)};
 }
@@ -212,7 +214,7 @@ export function instruments() {
     }
     heading(ctx,w,state.yaw,bearing,w<770,target.yaw,target.yawRate);
     tape(ctx,w,h,state.horizontalSpeed,true,w<640 || h<345,target.horizontalSpeed);
-    tape(ctx,w,h,state.altitude,false,w<640 || h<345,target.altitude);
+    if (!target.ground) tape(ctx,w,h,state.altitude,false,w<640 || h<345,target.altitude);
     attitude(ctx,w,h,state.pitch,state.roll);
     if (moving) schedule();
   }
@@ -246,25 +248,33 @@ export function instruments() {
     text('hudBattery',unit(p?.battery,'%'));
     $('cellGauge').style.setProperty('--charge',clamp(p?.battery || 0,0,100)+'%');
     $('hudCell').classList.toggle('low',valid(p?.battery) && p.battery < 20);
-    const wind = valid(p?.windDir) ? cardinal[Math.round(wrap(p.windDir)/45)%8]+'风 ' : '';
-    text('hudWind',valid(p?.windSpeed) && p.windSpeed<.05 ? '静风' : wind+unit(p?.windSpeed,'m/s',1));
+    text('hudWind',windLabel(p));
+    text('hudDestination',p?.reentry?'距续巡点':p?.station?'距换电站':'距起点');
     text('hudHome',unit(home.distance,'m'));
     $('hudBearing').hidden = !valid(bearing) || !valid(p?.yaw);
     $('hudBearing').style.transform='rotate('+signed(bearing-target?.yaw)+'deg)';
-    text('hudVertical',(p?.verticalSpeed>.05?'+':'')+unit(p?.verticalSpeed,'m/s',1));
+    text('hudMotion',p?.ground?'挡位':'升降速');
+    text('hudVertical',p?.ground ? (p.brake?'制动':p.gear) : (p?.verticalSpeed>.05?'+':'')+unit(p?.verticalSpeed,'m/s',1));
     text('hudGimbal',unit(valid(p?.cameraPitch)?-p.cameraPitch:p?.gimbal,'°'));
     text('hudTilt',p ? num(p.pitch,1)+'° / '+num(bankDegrees(p.roll),1)+'°' : '—');
-    const video = reading ? [reading.width+' × '+reading.height,unit(reading.fps,'FPS',1),
+    const video = reading ? [reading.priority?'单路优先':null,reading.width+' × '+reading.height,'解码 '+unit(reading.fps,'FPS',1),
       unit(reading.mbps,'Mbps',2),valid(reading.delay)?'P95 '+unit(reading.delay,'ms'):null] : [];
     text('hudStream',video.filter(Boolean).join('   ·   '));
     const lane=p?.corridor;
-    $('hudCorridor').hidden=!lane;
-    if (lane) {
+    const nav=p?.mode==='AUTO' && p.navigation;
+    $('hudCorridor').hidden=!lane && !nav && !p?.station && p?.mode!=='EMERGENCY';
+    if (nav || p?.station || p?.mode==='EMERGENCY') {
+      $('hudCorridor').title=routeHint(p);
+      $('hudCorridor').classList.toggle('edge',nav?.phase==='reacquire' || p?.mode==='EMERGENCY');
+      const detail=nav?.contact ? ' · 线索距离 '+unit(Math.hypot(nav.contact[0]-p.x,nav.contact[1]-p.z),'m') :
+        nav?.phase==='reacquire' ? ' · 目标丢失' : nav ? ' · 已搜索 '+num(nav.visited)+' 区' : '';
+      text('hudCorridor',routeHint(p)+detail);
+    } else if (lane) {
       const hint=routeHint(p);
       const tag=hint || lane.warning || (lane.transfer ? '转场' : '走廊');
       $('hudCorridor').title=hint || '横向到走廊边界的剩余距离及该点允许的离地高度';
       $('hudCorridor').classList.toggle('edge',!hint && !!lane.warning);
-      text('hudCorridor',lane.free ? hint : tag+'  ·  横向余量 '+unit(Math.max(0,lane.margin),'m')+
+      text('hudCorridor',lane.free || p.station ? hint : tag+'  ·  横向余量 '+unit(Math.max(0,lane.margin),'m')+
         '  ·  离地 '+Number(lane.floor.toFixed(1))+'–'+lane.ceiling+' m');
     }
     schedule();

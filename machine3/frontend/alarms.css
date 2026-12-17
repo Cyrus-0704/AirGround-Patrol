@@ -1,0 +1,96 @@
+#alarmBadge{min-width:18px;padding:1px 5px;border-radius:10px;background:#5c342c;color:#ffd2b8;font:600 12px/16px var(--sans)}
+.tag.bear{color:#ffd594;background:#4b3823}
+#alarms{grid-template-columns:clamp(354px,32vw,560px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.alarmFeed{display:flex;flex-direction:column}
+.alarmFilters{display:grid;flex:none;grid-template-columns:1fr 1fr;gap:10px;padding:10px var(--pad);border-bottom:1px solid var(--edge)}
+.alarmFilters select{width:100%;font-size:13px;padding:7px 10px}
+#alarmRows{overflow-y:auto;overscroll-behavior:contain;scroll-padding:6px;padding:6px 8px}
+#alarmRows button{
+  background:transparent;border:1px solid transparent;border-bottom-color:var(--edge);border-radius:0;
+  width:100%;display:grid;grid-template-columns:clamp(78px,7vw,116px) minmax(0,1fr) auto;
+  grid-template-rows:1fr 1fr;gap:3px 12px;text-align:left;padding:10px 9px
+}
+#alarmRows img{grid-row:1/3;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#0c1014}
+#alarmRows strong{font-size:15px;display:flex;align-items:center;gap:7px;font-weight:600}
+#alarmRows strong::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--blue);flex:none}
+#alarmRows button[data-level="P0"] strong::before{background:var(--red)}
+#alarmRows button[data-level="P1"] strong::before{background:var(--amber)}
+#alarmRows button>span{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+#alarmRows :is(time,small){text-align:right;font-size:12px;font-weight:450;letter-spacing:.03em}
+#alarmRows time{color:#d8e0eb}
+#alarmRows button:hover{border-radius:9px;background:#ffffff0b}
+#alarmRows button[aria-pressed=true]{border-color:#3d987f;background:#153733;border-radius:9px}
+#alarmRows button[aria-pressed=true] strong{color:var(--mint)}
+#alarmEmpty,#alarmBlank,#alarmNoImage{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--muted)}
+#alarmBlank{height:100%;padding:18px}
+#alarmBlank svg{width:44px;height:44px;color:var(--mint)}
+#alarmBlank h2{font-size:18px;color:var(--fg)}
+.alarmDetail{overflow:auto;overscroll-behavior:contain}
+#alarmRecord{min-height:100%;display:grid;grid-template-rows:auto minmax(216px,1fr) auto auto}
+.alarmTitle,.alarmSummary h2{display:flex;align-items:center;gap:12px}
+.alarmTitle{padding:15px var(--pad)}
+.alarmTitle h1{font-size:clamp(18px,1.32vw,24px)}
+#alarmLevel{padding:3px 9px;border-radius:6px;background:#253851;color:#99ccff;font-size:13px}
+#alarmLevel[data-level="P0"]{background:#592722;color:#ffb1a4}
+#alarmLevel[data-level="P1"]{background:#523a21;color:#ffd390}
+#alarmTask{margin-left:auto;color:#dce5f0}
+#alarmPhoto{display:block;margin:0 var(--pad);border:1px solid var(--edge);position:relative;padding:0;min-height:0;overflow:hidden;background:#080b0f;cursor:zoom-in}
+#alarmPhoto:hover{border-color:var(--mint)}
+#alarmImage{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.alarmCaption,.alarmZoom{position:absolute;bottom:12px;font-size:13px;border-radius:7px;padding:6px 10px;background:var(--glass)}
+.alarmCaption{left:12px}
+.alarmZoom{right:12px;display:flex;gap:6px;align-items:center}
+.alarmSummary{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:var(--pad);padding:var(--pad)}
+.alarmSummary section+section{border-left:1px solid var(--line);padding-left:var(--pad)}
+.alarmSummary h2{gap:9px;margin-bottom:8px}
+.alarmSummary small{font-size:13px;font-weight:450}
+#alarmSource.generated{color:var(--mint)}
+.alarmSummary p{line-height:1.6;font-size:clamp(14px,1vw,17px);overflow-wrap:anywhere}
+#alarmLatLng{font-variant-numeric:tabular-nums}
+.alarmTimes{margin:0;display:flex;gap:20px;align-items:center;padding:12px var(--pad);background:#11151b91;border-top:1px solid var(--edge)}
+.alarmTimes div{flex:1;min-width:0}
+.alarmTimes div:last-child{flex:.65}
+.alarmTimes dt{color:var(--muted);font-size:13px}
+.alarmTimes dd{margin:4px 0 0;font-variant-numeric:tabular-nums}
+#alarmLightbox{width:min(95vw,1540px);max-height:96dvh;background:#10131a}
+#alarmLightbox img{display:block;width:100%;max-height:calc(95dvh - var(--bar));object-fit:contain;background:#070a0d}
+@media(min-width:961px) and (max-width:1370px){
+  header nav button{gap:6px;padding-inline:9px}
+  .identity span{display:none}
+}
+@media(min-width:961px) and (max-width:1130px){
+  header nav button{font-size:13px;padding-inline:7px}
+}
+@media(max-width:1100px){
+  #alarms{grid-template-columns:330px minmax(0,1fr)}
+  #alarmRows button{grid-template-columns:72px minmax(0,1fr) auto;column-gap:7px;padding:9px 5px}
+  #alarmRows strong{font-size:14px}
+  .alarmSummary{grid-template-columns:1fr}
+  .alarmSummary section+section{border:0;padding:0}
+}
+@media(min-width:841px) and (max-width:960px){
+  #alarms{height:calc(100dvh - var(--head))}
+}
+@media(max-width:840px){
+  #alarms{display:flex;flex-direction:column;height:auto;min-height:0}
+  .alarmFeed{height:clamp(386px,51dvh,515px)}
+  #alarmRecord{grid-template-rows:auto auto auto auto}
+  #alarmPhoto{aspect-ratio:16/9}
+  #alarmNoImage,#alarmBlank{min-height:140px}
+  .alarmTimes{gap:10px}
+  #alarmBadge{display:none}
+  header nav i{display:none}
+}
+@media(max-width:520px){
+  header nav button{padding-inline:1px;font-size:12px;gap:0}
+  .alarmTimes dd,#alarmTask{font-size:12px}
+  .alarmTitle{gap:8px;flex-wrap:wrap}
+  .alarmTitle h1{font-size:16px}
+  .alarmTitle #alarmTask{flex-basis:100%}
+  .alarmCaption,.alarmZoom{padding:4px 6px;font-size:11px}
+}
+@media(max-width:375px){
+  header nav{overflow-x:auto;justify-content:flex-start}
+  header nav button{min-width:57px}
+  header .connections{gap:7px}
+}

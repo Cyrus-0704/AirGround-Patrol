@@ -7,7 +7,7 @@ export const num = (value,digits = 0) => Number.isFinite(value) ?
   (Math.abs(value) < .5 * 10**(-digits) ? 0 : value).toLocaleString('en-US',{maximumFractionDigits:digits,minimumFractionDigits:digits}) : '—';
 export const unit = (value,suffix,digits = 0) => Number.isFinite(value) ? num(value,digits)+' '+suffix : '—';
 export const time = ms => new Date(ms).toLocaleTimeString('zh-CN',{hour12:false});
-export const drone = id => 'UAV-0'+id;
+export {vehicleName as drone} from '../../assets/fleet.js';
 export const text = (id,value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
 const symbols = {
   gauges:'M3 18a10 10 0 1 1 18 0H3zM12 14l5-6M6 12H4m4-5L7 6m5 1V4m6 8h2',
@@ -25,6 +25,7 @@ const symbols = {
   chart:'M3 3v18h18M7 17v-6m5 6V5m5 12v-9',
   expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
   drone:'M9 10L5 6m10 4 4-4M9 14l-4 4m10-4 4 4M9 9h6v6H9zM2 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  rover:'M3 11h18v7H3zM5 11l2-5h10l2 5M5 18v2h3v-2m8 0v2h3v-2M6 14h2m8 0h2',
   video:'M3 5h13v14H3zM16 10l6-3v10l-6-3',
   layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   target:'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 1v5m0 12v5M1 12h5m12 0h5',

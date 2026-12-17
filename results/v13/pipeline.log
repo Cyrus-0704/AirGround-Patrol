@@ -1,0 +1,5 @@
+policy=0 busy=8090..8464 cpu=157 read=41 write=40 submitted=122885 saved=114447 retried=414 wall_ms=129.95
+policy=1 busy=8069..8841 cpu=157 read=41 write=31 submitted=122885 saved=114208 retried=398 wall_ms=123.59
+policy=2 busy=6888..7632 cpu=157 read=41 write=25 submitted=122885 saved=115502 retried=499 wall_ms=139.36
+policy=3 busy=6422..7169 cpu=157 read=41 write=35 submitted=122885 saved=116037 retried=339 wall_ms=161.26
+PASS: video leases, 4 policies, stage queues, fault/restore, overload and drain

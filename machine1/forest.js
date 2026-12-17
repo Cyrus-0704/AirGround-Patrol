@@ -1,13 +1,17 @@
 import * as T from '/assets/three.module.js'
 import {height, base, forestSite} from '/assets/terrain.js'
+import {ids,colors,roverStations,UAV_COUNT,isGround} from '/assets/fleet.js'
+import {stations,nearestStation,occupied} from '/assets/stations.js'
+import {addWildlife} from './wildlife.js'
 import {sampleWind} from '/assets/weather.js'
-import {landscape} from './landscape.js'
+import {landscape,surface} from './landscape.js'
 import {createEffects} from './effects.js'
+import {thunder} from './wildfire.js'
 import {baseDetails,substation} from './base.js'
 import {attachAircraft, infrastructure} from './infrastructure.js'
 import {rad} from './drone.js'
 
-export const colors = ['#37dbae', '#ffb555', '#6eb9ff']
+export {colors}
 export const fireSite = forestSite
 export const smokeSite = forestSite
 const tau = Math.PI * 2
@@ -43,11 +47,10 @@ function texture(size, paint) {
 
 function station(scene) {
   const [cx, cz] = base
-  const pad = id => texture(1024, ctx => {
-    ctx.scale(4,4)
-    ctx.fillStyle = '#48555b'
+  const pad = (code,visitor) => texture(256, ctx => {
+    ctx.fillStyle = visitor?'#234c4b':'#48555b'
     ctx.fillRect(0,0,256,256)
-    ctx.strokeStyle = '#eac777'
+    ctx.strokeStyle = visitor?'#64f6d5':'#eac777'
     ctx.lineWidth = 9
     ctx.beginPath()
     ctx.arc(128,128,103,0,tau)
@@ -55,10 +58,10 @@ function station(scene) {
     ctx.fillStyle = '#f0f2e4'
     ctx.font = 'bold 119px Arial'
     ctx.textAlign = 'center'
-    ctx.fillText('H',128,155)
-    ctx.font='bold 32px Consolas, monospace'
-    ctx.fillStyle='#ffcf6c'
-    ctx.fillText('0'+id,128,202)
+    ctx.fillText('H',128,151)
+    ctx.font='bold 40px Consolas, monospace'
+    ctx.fillStyle=visitor?'#87ffe0':'#ffcf6c'
+    ctx.fillText(visitor?code:code.slice(1),128,202)
     for(let i=0;i<32;i++){
       const a=i*Math.PI/16
       ctx.save()
@@ -68,7 +71,7 @@ function station(scene) {
       ctx.restore()
     }
     ctx.fillStyle='#09151e3d'
-    for(let i=0;i<36000;i++) ctx.fillRect(random()*256,random()*256,.86,.85)
+    for(let i=0;i<2500;i++) ctx.fillRect(random()*256,random()*256,.86,.85)
     ctx.lineWidth=.42
     ctx.strokeStyle='#1e2839'
     for(let i=0;i<=256;i+=64) {
@@ -81,12 +84,56 @@ function station(scene) {
     }
   })
   const dark = mat(0x424e52), wood = mat(0x965733), glass = mat(0x254256)
-  for (let i = -1; i <= 1; i++) {
-    box(scene, dark, cx + i * 13, 20.18, cz, 11, .42, 11)
-    const mark=pad(i+2)
-    mark.anisotropy=8
-    mesh(scene, new T.PlaneGeometry(10.7,10.7).rotateX(-Math.PI/2), new T.MeshLambertMaterial({map:mark}),
-      cx + i * 13, 20.4, cz).receiveShadow=true
+  const boards=new Map()
+  const busy=new T.MeshBasicMaterial({color:0xffb948})
+  const slab=surface('asphalt_02.jpg')
+  slab.repeat.set(4,3)
+  const tarmac=new T.MeshLambertMaterial({map:slab,color:0x95a7af})
+  const mark=new T.PlaneGeometry(5.9,5.9).rotateX(-Math.PI/2)
+  const paint=mat(0xf0b454),white=mat(0xe0ebe9),lit=new T.MeshBasicMaterial({color:0x53ebbc})
+  const aprons=stations.map((site,index)=>{
+    const group=new T.Group()
+    group.position.set(site.x,height(site.x,site.z),site.z)
+    scene.add(group)
+    const [width,depth]=site.size
+    group.name=site.name
+    const visitors=[]
+    if(index) {
+      box(group,tarmac,0,-.12,0,width,.46,depth)
+      for(const end of [-1,1])box(group,white,0,.12,end*(depth/2-.55),width-1.1,.015,.08)
+    }
+    for(const {point:[px,pz],id,code} of site.pads) {
+      if(!boards.has(code))boards.set(code,new T.MeshLambertMaterial({map:pad(code,!id)}))
+      const x=px-site.x,z=pz-site.z
+      box(group,dark,x,.18,z,6,.42,6)
+      const sign=mesh(group,mark,boards.get(code),x,.4,z)
+      sign.name=code
+      sign.receiveShadow=true
+      if(!id) {
+        const lamp=box(group,lit,x,.16,z+Math.sign(z)*3.32,2.5,.05,.16)
+        visitors.push({point:[px,pz],lamp})
+      }
+    }
+    // Separate the shared charging lane from the numbered home pads.
+    const divider=site.pads.at(-1).point[0]-site.x-(index?4:4.8)
+    box(group,lit,divider,.123,0,.086,.009,depth-1.5)
+    for(const side of [-1,1]) {
+      const x=side*(index?width/2-1.6:21)
+      box(group,white,x,1,0,1.6,2,4)
+      box(group,paint,x,2.05,0,1.82,.22,4.24)
+      for(let k=0;k<4;k++)box(group,lit,x-side*.83,1.48,-1.44+k*.96,.06,.17,.64)
+    }
+    group.userData.indicate=planes=>{
+      for(const {point,lamp} of visitors)lamp.material=occupied(point,planes)?busy:lit
+    }
+    return group
+  })
+  for(const {x,z} of roverStations) {
+    const y=height(x,z)
+    box(scene,dark,x,y-.08,z,4,.18,5)
+    for(const side of [-1,1]) box(scene,paint,x+side*1.17,y+.025,z,.09,.03,4)
+    box(scene,white,x-3.4,y+.85,z+1.85,.64,1.7,1.85)
+    box(scene,lit,x-3.4,y+1.73,z+1.85,.68,.08,1.87)
   }
   const x = cx - 28, z = cz - 21
   for (const a of [-2, 2]) for (const b of [-2,2]) box(scene, dark, x+a, 29, z+b, .28,18,.28)
@@ -98,6 +145,23 @@ function station(scene) {
   box(scene, glass, x,39,z,5,3.5,5)
   mesh(scene, new T.ConeGeometry(5,2,4), mat(0xa6492a), x,41.6,z).rotation.y = Math.PI / 4
   box(scene, dark,x,44,z,.12,6,.12)
+  return aprons
+}
+
+function groundVehicle(scene) {
+  const root=new T.Group()
+  scene.add(root)
+  const shadow=texture(64,ctx=>{
+    const fill=ctx.createRadialGradient(32,32,9,32,32,32)
+    fill.addColorStop(0,'#000a')
+    fill.addColorStop(.64,'#0007')
+    fill.addColorStop(1,'#0000')
+    ctx.fillStyle=fill
+    ctx.fillRect(0,0,64,64)
+  })
+  mesh(root,new T.PlaneGeometry(1.72,2.08).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false}),0,.032,0)
+  return {root,wheels:[],head:null}
 }
 
 function aircraft(scene) {
@@ -142,44 +206,69 @@ export function buildScene() {
   sun.shadow.bias=-.00025
   scene.add(sun.target)
   const skyLight=new T.HemisphereLight(0xe0f2ff, 0xa3a58b, 1.78)
-  const clearAir=new T.Color('#bdcedb'), grayAir=new T.Color('#8999aa')
+  const clearAir=new T.Color('#bdcedb'), grayAir=new T.Color('#8999aa'),stormAir=new T.Color('#64768c')
   scene.add(sun,skyLight)
   const land = landscape(scene,random)
-  station(scene)
+  const aprons=station(scene)
   const windsock=baseDetails(scene)
   substation(scene)
   const buildings=infrastructure(scene,random)
-  const birds = [1,2,3].map(()=>aircraft(scene))
-  const ready=attachAircraft(birds,colors)
+  const birds=ids.map(id=>isGround(id) ? groundVehicle(scene) : aircraft(scene))
+  const wildlife=addWildlife(scene)
+  const ready=Promise.all([attachAircraft(birds,colors,UAV_COUNT),wildlife.ready,land.ready])
   const particles = createEffects(scene,random)
+  const storm=thunder(scene)
+  buildings.debris.visible=true
+  if(!buildings.tilted) buildings.toggleTower()
   const wind={offsetX:0,offsetZ:0}
   let previous=0
   function update(drones, time, weather) {
     const dt=Math.min(.1,Math.max(0,time-previous))
     previous=time
-    sampleWind(weather,forestSite[0],forestSite[1],42,time,wind)
+    buildings.tower.update(dt)
+    const incident=particles.incident
+    const flash=storm.update(dt,weather,!incident.active,(x,z)=>{
+      particles.ignite(x,z)
+      for(const drone of drones) if(drone.state.mission==='forest') {
+        drone.flash={point:[x+Math.random()*30-15,z+Math.random()*30-15],until:time+20}
+        drone.navigator?.alert(x,z,time)
+      }
+    })
+    sampleWind(weather,incident.x,incident.z,42,time,wind)
     wind.offsetX+=dt*wind.windX
     wind.offsetZ+=dt*wind.windZ
     windsock(time,wind)
     const {rain,cloud,fog}=weather
     scene.fog.density=fog
-    scene.fog.color.lerpColors(clearAir,grayAir,cloud*.46+rain*.53)
-    sun.intensity=2.39*(1-.88*cloud)
-    skyLight.intensity=1.72+.47*cloud-.69*rain
-    scene.environmentIntensity=.43-.18*cloud
-    land.update(time,{...weather,...wind})
-    land.conditions(buildings.debris.visible,particles.fire.visible,time)
+    scene.fog.color.lerpColors(clearAir,grayAir,cloud*.46).lerp(stormAir,rain*.76).addScalar(flash*.36)
+    const sunshine=1-T.MathUtils.smoothstep(cloud,.08,.62)
+    sun.intensity=2.39*(1-.88*cloud)+.65*sunshine
+    skyLight.intensity=1.72+.47*cloud-.69*rain+.17*sunshine+flash*2.1
+    scene.environmentIntensity=.43-.18*cloud+.09*sunshine
+    land.update(time,{...weather,...wind,flash})
     particles.animate(time,weather,wind,dt)
-    drones.forEach(({state:s}, i) => {
-      const {root,rotors,contact}=birds[i]
-      contact.visible = s.altitude < 12 && Math.hypot(s.x - (base[0]+(i-1)*13),s.z-base[1])<5
-      contact.position.set(s.x+.19*s.altitude,20.42,s.z+.16*s.altitude)
-      contact.material.opacity=Math.min(1,1.4/s.altitude)
-      contact.rotation.y=-s.yaw*rad
+    land.conditions(buildings.debris.visible,particles.fire.visible,time,particles.fire.position,incident.active?incident.heat:1)
+    wildlife.update(time,drones)
+    const aircraft=drones.map(d=>d.state)
+    for(const apron of aprons)apron.userData.indicate(aircraft)
+    drones.forEach(({state:s,travel,turnTravel}, i) => {
+      const {root,rotors,contact,wheels,head}=birds[i]
       root.position.set(s.x,s.y,s.z)
       root.rotation.set(s.pitch*rad,-s.yaw*rad,s.roll*rad,'YXZ')
+      if(s.ground) {
+        if(!head) return
+        // Left and right wheels run in opposite directions on a pivot turn.
+        for(const wheel of wheels) wheel.rotation.x=(wheel.position.x*turnTravel-travel)/wheel.position.y
+        head.rotation.set(-s.gimbal*rad,-s.pan*rad,0,'YXZ')
+        return
+      }
+      contact.visible=s.altitude<12 && nearestStation(s.x,s.z).pads.some(
+        ({point:[x,z]})=>(x-s.x)**2+(z-s.z)**2<9)
+      if(contact.visible)contact.position.set(s.x+.19*s.altitude,height(s.x,s.z)+.42,s.z+.16*s.altitude)
+      contact.material.opacity=Math.min(1,1.4/s.altitude)
+      contact.rotation.y=-s.yaw*rad
       for (const {disc,blade} of rotors) {
-        const flying = s.mode !== 'LANDED'
+        const flying = !s.onGround && s.mode!=='LANDED' && s.mode!=='SWAP'
         disc.visible = flying
         blade.material.opacity=flying ? .18 : 1
         if (flying) {
@@ -190,5 +279,11 @@ export function buildScene() {
       }
     })
   }
-  return {scene, birds, particles, update, buildings, ready, visibleFrom:land.visibleFrom, reflect:land.reflect}
+  function visibleFrom(camera) {
+    land.visibleFrom(camera)
+    wildlife.visibleFrom(camera)
+    for(const group of aprons) group.visible=group.position.distanceToSquared(camera.position)<1000**2
+    for(const {root} of birds) root.visible=root.position.distanceToSquared(camera.position)<550**2
+  }
+  return {scene,birds,particles,update,buildings,wildlife,ready,visibleFrom,reflect:land.reflect}
 }

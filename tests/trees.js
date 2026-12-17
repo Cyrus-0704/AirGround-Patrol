@@ -12,29 +12,29 @@
     if(performance.now()-start>6000) throw Error('tree atlas timeout')
     await new Promise(resolve=>requestAnimationFrame(resolve))
   }
-  const size=224, resolution=size*4
+  const size=224, count=10, resolution=size*count
   const gl=new T.WebGLRenderer({alpha:true,antialias:false})
   gl.setSize(resolution,size,false)
   gl.setClearColor(0,0)
-  const scene=new T.Scene(), camera=new T.OrthographicCamera(-48,48,12,-12,.1,500)
+  const scene=new T.Scene(), camera=new T.OrthographicCamera(-12*count,12*count,12,-12,.1,500)
   const quad=new T.PlaneGeometry(), geo=new T.InstancedBufferGeometry()
   geo.index=quad.index
   for (const key of ['position','uv']) geo.setAttribute(key,quad.attributes[key])
-  const xs=[-36,-12,12,36]
+  const xs=Array.from({length:count},(_,i)=>24*(i-(count-1)/2))
   function attr(name,values,count){
     geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(values),count))
   }
   attr('tree',xs.flatMap(x=>[x,0,0,20]),4)
   attr('tint',xs.flatMap(()=>[1,1,1]),3)
-  attr('kind',[0,1,2,3],1)
-  attr('inChannel',[0,0,0,0],1)
-  geo.instanceCount=4
+  attr('kind',xs.map((_,i)=>i),1)
+  attr('inChannel',xs.map(()=>0),1)
+  geo.instanceCount=count
   const stand=new T.Mesh(geo,shader)
   stand.frustumCulled=false
   scene.add(stand)
   const ctx=gl.getContext(), data=new Uint8Array(resolution*size*4)
   function frame(up){
-    camera.position.set(0,10+up*100,100*Math.sqrt(1-up*up))
+    camera.position.set(0,10+up*400,400*Math.sqrt(1-up*up))
     camera.lookAt(0,10,0)
     gl.render(scene,camera)
     ctx.readPixels(0,0,resolution,size,ctx.RGBA,ctx.UNSIGNED_BYTE,data)
@@ -51,17 +51,17 @@
   }
   const stats=[]
   try {
-    for(const cut of [.32,.81]){
+    for(const cut of [Math.sin(Math.PI/8),Math.SQRT1_2,Math.sin(3*Math.PI/8)]){
       const before=[],after=[]
-      for(let i=0;i<4;i++){
-        const offset=xs[i]/100
+      for(let i=0;i<count;i++){
+        const offset=xs[i]/400
         const f=t=>(cut+t)*Math.sqrt(1+offset*offset)
         before.push(frame(f(-.0005))[i])
         after.push(frame(f(.0005))[i])
       }
       stats.push({cut,before,after,jump:before.map(([h],i)=>Math.abs(h-after[i][0]))})
     }
-    let last=null,maxStep=[0,0,0,0],maxMassShift=[0,0,0,0],maxAt=[0,0,0,0]
+    let last=null,maxStep=xs.map(()=>0),maxMassShift=xs.map(()=>0),maxAt=xs.map(()=>0)
     for(let k=0;k<=198;k++) {
       const sample=frame(k*.005)
       if(last)sample.forEach(([h,y],i)=>{
@@ -79,7 +79,7 @@
     geo.attributes.tree.setX(0,0)
     geo.attributes.tree.needsUpdate=true
     const flyBy=[]
-    for(let species=0;species<4;species++) {
+    for(let species=0;species<count;species++) {
       geo.attributes.kind.setX(0,species)
       geo.attributes.kind.needsUpdate=true
       let previous=null,worst=0,zAt=0

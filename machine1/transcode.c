@@ -17,7 +17,7 @@ typedef struct {
     int64_t pts;
 } Stream;
 
-static Stream streams[3];
+static Stream streams[FLEET_SIZE];
 
 static void reset(Stream *s) {
     sws_freeContext(s->scale);
@@ -29,7 +29,7 @@ static void reset(Stream *s) {
     *s = (Stream){0};
 }
 static void shutdown_streams(void) {
-    for (int i = 0; i < 3; ++i) reset(&streams[i]);
+    for (int i = 0; i < FLEET_SIZE; ++i) reset(&streams[i]);
 }
 
 static bool init(Stream *s, int w, int h, int fps) {
@@ -89,8 +89,8 @@ unsigned char *transcode(Json *header, const unsigned char *jpeg, size_t n, size
     int id = number(header, "uav_id");
     int w = number(header, "width"), h = number(header, "height");
     int fps = number(header, "fps");
-    if (fps != 60 && fps != 64) fps = w == 1280 ? 15 : 10;
-    if (id < 1 || id > 3 || !jpeg || n < 4 || n > MAX_PACKET ||
+    if (fps < 1 || fps > 64) fps = w == 1280 ? 15 : 10;
+    if (id < 1 || id > FLEET_SIZE || !jpeg || n < 4 || n > MAX_PACKET ||
         !((w == 640 && h == 360) || (w == 1280 && h == 720))) return NULL;
     if (!started) {
         av_log_set_level(AV_LOG_ERROR);

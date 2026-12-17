@@ -23,5 +23,5 @@ try {
         [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($entry),$target,$true)
     }
 } finally { $zip.Dispose() }
-& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$output\Microsoft.Web.WebView2.Core.dll" "/r:$output\Microsoft.Web.WebView2.WinForms.dll" "/out:$output\PatrolWindow.exe" "$PSScriptRoot\PatrolWindow.cs"
+& $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$output\Microsoft.Web.WebView2.Core.dll" "/r:$output\Microsoft.Web.WebView2.WinForms.dll" "/out:$output\PatrolWindowV2.exe" "$PSScriptRoot\PatrolWindow.cs"
 if ($LASTEXITCODE) {throw 'PatrolWindow build failed'}

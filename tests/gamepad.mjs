@@ -3,6 +3,7 @@ import {Drone} from '../machine1/drone.js'
 import {viewHeading,moveOrbit} from '../machine1/instruments.js'
 import {XboxPilot, readSticks} from '../assets/gamepad.js'
 import {RouteSelection} from '../assets/route-layers.js'
+import {base,routes,height} from '../assets/terrain.js'
 
 const layers=new RouteSelection([1,2,3])
 layers.selected=2
@@ -143,6 +144,12 @@ console.log('PASS Y cruise, X return, manual re-entry, disconnect and neutral re
 
 const low=new Drone(2)
 const controller2=new XboxPilot()
+// Keep the original downhill transect from the apron centre after reassigning berths.
+low.state.x=base[0]
+low.state.z=base[1]
+low.state.y=height(...base)+1.1
+const [downhillX,downhillZ]=routes.forest[1][0]
+low.state.yaw=Math.atan2(downhillX-low.state.x,low.state.z-downhillZ)*180/Math.PI
 low.state.altitude=40
 low.state.y+=38.9
 low.control({cmd:'TAKE_CONTROL',lease:7})

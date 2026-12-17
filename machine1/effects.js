@@ -1,7 +1,8 @@
 import * as T from '/assets/three.module.js'
 import {height, forestSite} from '/assets/terrain.js'
+import {flameVolume} from './wildfire.js'
 
-// Seamless octave noise shared by all the rising flame sheets and billowing smoke.
+// Seamless octave noise shared by the flame volume and billowing smoke.
 function turbulence(random) {
   const size=256
   const field=new Uint8Array(size*size)
@@ -31,7 +32,7 @@ const vertex=`
   #ifdef SMOKE
     attribute vec2 displacement;
   #endif
-  uniform float density;
+  uniform float density,plumeHeight;
   varying vec2 vUv;
   varying float seed;
   varying float age;
@@ -45,12 +46,10 @@ const vertex=`
     #ifdef SMOKE
       float puff=sin(seed*21.+age*6.);
       center.xz+=displacement;
-      center+=vec3(age*13.*puff,age*128.,age*12.*cos(age*8.+seed*19.));
-      size*=.42+age*1.7;
+      center+=vec3(age*13.*puff,age*112.+7.,age*12.*cos(age*8.+seed*19.));
+      size*=(.28+age*1.42)*(1.-smoothstep(plumeHeight,plumeHeight+.085,age));
     #elif defined(MIST)
       center.x+=sin(seed*7.+clock*.11)*11.;
-    #else
-      center.y+=size.y*.34;
     #endif
     vec4 q=modelViewMatrix*vec4(center,1.);
     q.xy+=position.xy*size;
@@ -60,7 +59,7 @@ const vertex=`
 
 const fragment=`
   uniform sampler2D flow;
-  uniform float clock;
+  uniform float clock,opacityScale;
   uniform vec3 air;
   varying vec2 vUv;
   varying float seed;
@@ -72,7 +71,6 @@ const fragment=`
     vec2 phase=vec2(seed*7.1,seed*5.9);
     vec3 rgb;
     float opacity;
-    #if defined(SMOKE) || defined(MIST)
       float angle=seed*15.+clock*.14;
       vec2 q=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p;
       float a=noise(q*.86+phase+vec2(.03,-.06)*clock);
@@ -84,21 +82,11 @@ const fragment=`
         opacity*=.67;
       #else
         float lighting=clamp(.13+b*.54+a*.25+q.y*.24-q.x*.28,0.,1.);
-        rgb=mix(vec3(.054,.052,.049),vec3(.54,.56,.58),lighting*(.57+.6*age));
+        vec3 smoke=mix(vec3(.051,.038,.031),vec3(.59,.60,.61),lighting*(.53+.58*age));
+        rgb=smoke+vec3(.54,.098,.016)*pow(1.-age,11.);
+        opacity*=opacityScale;
         opacity*=min(1.,age*14.+.1)*(1.-smoothstep(.49,1.,age))*.72;
       #endif
-    #else
-      float y=vUv.y;
-      vec2 rise=vec2(p.x*.58,y*.87-clock*.52)+phase;
-      float f=noise(rise);
-      float b=noise(rise*2.3+vec2(f*.4,clock*.18));
-      float tongue=p.x+(f-.5)*(.36+y*.43)+.09*sin(15.*seed+clock*3.5+y*4.)*y;
-      float energy=.49-abs(tongue)*.94-y*.53+(f-.47)*.61+(b-.54)*.4;
-      opacity=smoothstep(.0,.13,energy)*smoothstep(0.,.14,y)*(1.-smoothstep(.71,1.,y));
-      opacity*=1.-smoothstep(.34,.5,abs(p.x));
-      rgb=mix(vec3(.54,.023,.002),vec3(1.,.18,.004),smoothstep(.01,.22,energy));
-      rgb=mix(rgb,vec3(1.,.78,.15),smoothstep(.21,.46,energy));
-    #endif
     if(opacity<.007)discard;
     gl_FragColor=vec4(mix(rgb,air,haze),opacity);
     #include <colorspace_fragment>
@@ -111,6 +99,7 @@ export function createEffects(scene,random) {
   const rain=showers(scene,random,clock,breeze,offset)
   const [x,z]=forestSite, y=height(x,z)
   const quad=new T.PlaneGeometry(1,1)
+  const plumeHeight={value:1},opacityScale={value:1}
   function column(kind,count,create) {
     const geometry=new T.InstancedBufferGeometry()
     geometry.index=quad.index
@@ -125,13 +114,13 @@ export function createEffects(scene,random) {
     geometry.setAttribute('parameters',new T.InstancedBufferAttribute(new Float32Array(params),3))
     geometry.instanceCount=count
     const material=new T.ShaderMaterial({
-      defines:{[kind]:1}, uniforms:{clock,flow,density,air}, vertexShader:vertex, fragmentShader:fragment,
+      defines:{[kind]:1}, uniforms:{clock,flow,density,air,plumeHeight,opacityScale}, vertexShader:vertex, fragmentShader:fragment,
       transparent:true,depthWrite:false
     })
     const group=new T.Group()
     const mesh=new T.Mesh(geometry,material)
     mesh.frustumCulled=false
-    mesh.renderOrder=kind==='FLAME'?6:5
+    mesh.renderOrder=5
     group.add(mesh)
     group.position.set(x,y,z)
     group.visible=false
@@ -148,11 +137,39 @@ export function createEffects(scene,random) {
   puffs.setAttribute('displacement',drift)
   const {parameters,origin}=puffs.attributes
   let emitting=false
-  const fire=column('FLAME',54,i=>{
-    const dx=i/53*55-27.5
-    const dz=5*Math.sin(dx/6)+(random()-.5)*10
-    return [dx,height(x+dx,z+dz)-y,dz,0,6+random()*9,8+random()*18]
-  })
+  const volume=flameVolume(flow,clock,density,air)
+  const fire=new T.Group()
+  fire.add(volume.box)
+  fire.position.set(x,y,z)
+  fire.visible=false
+  scene.add(fire)
+  let age=0,steam=0,received=0
+  const incident={
+    x,z,epoch:0,active:false,heat:0,
+    hit(litres) {
+      if(!this.active || !(litres>0) || !Number.isFinite(litres))return
+      received+=litres
+      if(received>=1200) {
+        this.active=fire.visible=false
+        this.heat=0
+        steam=7
+      }
+    }
+  }
+  function ignite(px=x,pz=z) {
+    if(incident.active)return
+    age=steam=received=0
+    emitting=false
+    Object.assign(incident,{active:true,epoch:incident.epoch+1,x:px,z:pz,heat:.18})
+    volume.move(px,pz)
+    fire.position.set(px,height(px,pz),pz)
+    smoke.position.copy(fire.position)
+    smoke.visible=fire.visible=true
+  }
+  function clear() {
+    incident.active=fire.visible=smoke.visible=false
+    incident.heat=steam=0
+  }
   // Keep the light count stable so triggering fire does not recompile every material mid-flight.
   const light=new T.PointLight(0xff5a12,0,53)
   light.position.set(x,y+7,z)
@@ -174,6 +191,20 @@ export function createEffects(scene,random) {
     breeze.value.set(wind.windX,wind.windZ)
     offset.value.set(wind.offsetX,wind.offsetZ)
     rain.visible=weather.rain>0
+    if(incident.active) {
+      age+=dt
+      incident.heat=Math.max(.12,Math.min(1,.19+.22*age)*(1-received/1350))
+    }
+    if(steam>0) {
+      steam=Math.max(0,steam-dt)
+      if(!steam) smoke.visible=false
+    }
+    const heat=incident.active?incident.heat:1
+    volume.uniforms.heat.value=heat
+    volume.uniforms.wind.value.lerp(breeze.value,1-Math.exp(-dt*1.8))
+    plumeHeight.value=incident.active?Math.min(1,age*.105):1
+    opacityScale.value=steam>0?.6*steam/7:incident.active?.91:1
+    glow.material.opacity=heat
     // Keep already emitted puffs moving through a wind change, without teleporting.
     if (smoke.visible) {
       for(let i=0;i<drift.count;i++) {
@@ -187,16 +218,16 @@ export function createEffects(scene,random) {
     emitting=smoke.visible
     if (!fire.visible) { light.intensity=0; return }
     light.position.set(fire.position.x,fire.position.y+7,fire.position.z)
-    light.intensity=930+120*Math.sin(t*5)+98*Math.cos(t*13)
+    light.intensity=heat*(2050+180*Math.sin(t*5)+148*Math.cos(t*13))
     for(let i=0;i<90;i++){
       const u=(t*(.29+.025*(i%6))+i*.618)%1
-      coords[3*i]=Math.sin(i*75)*22+u*u*wind.windX*1.3+Math.sin(i+t*2)
-      coords[3*i+1]=2+u*(12+i%11)
+      coords[3*i]=Math.sin(i*75)*10*heat+u*u*wind.windX*1.3+Math.sin(i+t*2)
+      coords[3*i+1]=2+heat*u*(15+i%14)
       coords[3*i+2]=6*Math.sin(i*5)+u*u*wind.windZ*1.3
     }
     sparks.attributes.position.needsUpdate=true
   }
-  return {smoke,fire,mist,animate}
+  return {smoke,fire,mist,animate,incident,ignite,clear}
 }
 
 // Tile the same field of raindrops around each camera in world coordinates.

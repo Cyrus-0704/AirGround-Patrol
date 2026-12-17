@@ -1,6 +1,7 @@
 import * as T from '/assets/three.module.js'
 import {mergeGeometries} from '/assets/BufferGeometryUtils.js'
-import {base, apronSize, height, towers} from '/assets/terrain.js'
+import {base, apronSize, height, gridYard} from '/assets/terrain.js'
+import {depot} from '/assets/stations.js'
 import {surface} from './landscape.js'
 
 // Static components are combined by material. Dimensions and all offsets use metres.
@@ -114,16 +115,11 @@ export function baseDetails(scene) {
   scene.add(apron)
   for(let i=-3;i<=3;i++) box(graphite,6.51*i,.103,0,.025,.014,26)
   for(let i=-2;i<=2;i++) box(graphite,0,.103,6.1*i,47,.014,.025)
-  for (let i=-1;i<=1;i++) {
-    for (let n=0;n<4;n++) {
-      const x=i*13+(n%2?1:-1)*5.03,z=(n<2?1:-1)*5.03
-      post(graphite,x,.44,z,.138,.12)
-      post(0xeeb03b,x,.565,z,.093,.14)
-    }
-  }
-  for(let i=0;i<19;i++) {
-    if (i>5 && i<13) continue
-    box(0xf3c455,(i-9)*2.26,.12,9.04,1.18,.016,.134)
+  // Recess the beacons along the perimeter between adjacent pad corners.
+  for(const side of [-1,1])for(let i=-3;i<3;i++) {
+    const x=(i+.5)*6.4,z=side*12.86
+    post(graphite,x,.17,z,.12,.14)
+    post(0xeeb03b,x,.26,z,.085,.06)
   }
   for(const x of [-22.8,22.8]) box(0xf0e0b4,x,.12,0,.11,.016,24)
   safetyFence(shop,-23,-14,-7,-14)
@@ -131,20 +127,24 @@ export function baseDetails(scene) {
   safetyFence(shop,-23,14,22,14)
   safetyFence(shop,-24,-13,-24,-5)
   safetyFence(shop,-24,5,-24,13)
-  truck(shop,-18.5,-9.74,white)
-  truck(shop,16,-9.71,0x47796a)
-  for(const x of [-21.6,-16.2,13.5,18.5]) box(white,x,.13,-9.6,.12,.024,5.7)
-  for(const x of [-21,21]){
-    post(silver,x,4.34,-12, .097,8.68)
-    box(graphite,x,8.65,-12,2,.14,.18)
+  const [px,pz,w,d]=depot.parking
+  // The wheel bottoms are 59 mm above the model origin.
+  box(0x485258,px,-.021,pz,w,.16,d)
+  for(const [i,[x,z]] of depot.pickups.entries())truck(shop,x,z,i?0x47796a:white)
+  for(const line of [-3.8,0,3.8])box(white,px+line,.065,pz,.10,.012,6.65)
+  for(const [x,z] of depot.pickups)box(0xf3c455,x,.071,z-2.94,2.6,.022,.19)
+  for(const [x,z] of depot.lights){
+    post(silver,x,4.34,z,.097,8.68)
+    box(graphite,x,8.65,z,2,.14,.18)
     for(const side of [-1,1]) {
-      box(graphite,x+.83*side,8.69,-11.87,.64,.49,.19,[-.35,0,0])
-      box(white,x+.83*side,8.69,-11.77,.57,.4,.02,[-.35,0,0])
+      box(graphite,x+.83*side,8.69,z+.13,.64,.49,.19,[-.35,0,0])
+      box(white,x+.83*side,8.69,z+.23,.57,.4,.02,[-.35,0,0])
     }
   }
-  post(white,-6,3.4,-14,.067,6.8)
+  const [wx,wz]=depot.windsock
+  post(white,wx,3.4,wz,.067,6.8)
   const sock=new T.Group()
-  sock.position.set(cx-6,26.7,cz-14)
+  sock.position.set(cx+wx,26.7,cz+wz)
   sock.rotation.order='YXZ'
   scene.add(sock)
   for(let i=0;i<6;i++) {
@@ -183,8 +183,7 @@ export function baseDetails(scene) {
 }
 
 export function substation(scene) {
-  const [tx,tz]=towers[14]
-  const x=tx+44,z=tz-16,y=height(x,z)
+  const [x,z]=gridYard,y=height(x,z)
   const shop=workshop(scene,new T.Vector3(x,y,z))
   const {box,post}=shop
   box(0x94938a,0,-1.6,0,51,3.5,36)

@@ -1,134 +1,170 @@
-import {$,text,icon,drone,num,unit,percentile} from './ui.js';
-import {colors} from './map.js';
+import {$,text,drone,num,unit,percentile} from './ui.js';
+import {ids} from '../../assets/fleet.js';
 
+// One active decoder for both air and ground. Other packets only update the
+// transport counters. A change of device starts with an independent keyframe.
 export function createFeeds(select, getSelected, askKeyframe) {
-  const screen = $('screen');
-  const feeds = [1,2,3].map(id => {
-    const btn = document.createElement('button');
-    btn.className = 'feed';
-    btn.style.setProperty('--uav',colors[id-1]);
-    btn.title = '打开 '+drone(id)+' 远程驾驶';
-    btn.innerHTML = '<canvas></canvas><div class="empty">'+icon('video')+'<span>等待视频流</span></div>'+
-      '<div class="feedTop"><span>'+drone(id)+'</span>'+icon('expand')+'</div><div class="feedFoot"></div>';
-    btn.onclick = () => select(id);
-    $('streams').append(btn);
-    return {id,btn,canvas:btn.firstElementChild,decoder:null,delays:[],frames:0,bytes:0,last:0,run:null,codec:null};
-  });
+  const screen=$('screen'), preview=$('preview'), decoder=new TextDecoder();
+  const arrivals=ids.map(()=>0);
+  let count=ids.length, focused=0, entered=0, id=0, codec='', run='', width=0, height=0;
+  let video=null, surface, last=0, frames=0, bytes=0, streamBytes=0, reading=null;
+  let since=performance.now(), started=since, delays=[], captured=0, offset=0;
+  // Some Windows H.264 hardware decoders queue up to eight pictures even
+  // with optimizeForLatency. Only the selected feed is decoded here.
+  let acceleration='prefer-software';
+  const clocks=[];
+  function clock(sent,remote,received) {
+    const rtt=received-sent;
+    if (!Number.isFinite(remote) || !Number.isFinite(rtt) || rtt<0 || rtt>1500) return;
+    // Minimum-RTT midpoint limits the error from a congested control channel.
+    clocks.push({rtt,offset:sent+rtt/2-remote});
+    if (clocks.length>12) clocks.shift();
+    offset=clocks.reduce((a,b)=>a.rtt<=b.rtt?a:b).offset;
+  }
+  $('openFeed').onclick=()=>select(getSelected());
   function copy(el,source,w,h) {
-    if (el.width !== w || el.height !== h) {
-      el.width = w;
-      el.height = h;
+    if (el.width!==w || el.height!==h) {
+      el.width=w;
+      el.height=h;
     }
     el.getContext('2d',{alpha:false}).drawImage(source,0,0,w,h);
   }
+  function stop(notice) {
+    if (video && video.state!=='closed') video.close();
+    video=null;
+    last=captured=frames=streamBytes=0;
+    started=performance.now();
+    reading=null;
+    delays=[];
+    $('feedState').hidden=$('screenState').hidden=false;
+    $('hud').hidden=true;
+    text('feedState',notice);
+    text('screenState',notice);
+    text('feedSize','');
+    text('feedRate','');
+  }
   function syncScreen() {
-    for (const f of feeds) {
-      f.btn.classList.toggle('selected',f.id === getSelected());
-      if (f.id !== getSelected()) continue;
-      if (f.last) copy(screen,f.canvas,f.canvas.width,f.canvas.height);
-      const empty = f.btn.querySelector('.empty');
-      $('screenState').hidden = empty.hidden;
-      $('hud').hidden = !empty.hidden;
-      text('screenState',empty.textContent);
+    const next=getSelected();
+    if (next!==id) {
+      id=next;
+      stop('等待视频流');
+      text('feedName',drone(id)+' · 图传');
+      $('openFeed').title='打开 '+drone(id)+' 驾驶视角';
+      if (id && !focused) askKeyframe(id);
+    } else if (last) {
+      const nextSurface=$('pilot').hidden?preview:screen;
+      if (surface!==nextSurface) {
+        copy(nextSurface,surface,surface.width,surface.height);
+        surface=nextSurface;
+      }
     }
   }
-  function stop(f,notice) {
-    if (f.decoder && f.decoder.state !== 'closed') f.decoder.close();
-    f.decoder = null;
-    f.last = 0;
-    f.reading = null;
-    f.frames = 0;
-    f.delays = [];
-    f.btn.querySelector('.empty').hidden = false;
-    f.btn.querySelector('.empty span').textContent = notice;
-    f.btn.querySelector('.feedFoot').textContent = '';
-    if (f.id === getSelected()) syncScreen();
+  function focus(next) {
+    if (next!==focused) {
+      focused=next;
+      entered=performance.now();
+    }
+    syncScreen();
   }
-  function start(f,meta) {
-    const codec = meta.codec || 'avc1.42001f';
-    f.codec = codec;
-    f.run = meta.run_id;
-    f.delays = [];
-    f.decoder = new VideoDecoder({
+  function start(meta) {
+    codec=meta.codec || 'avc1.42001f';
+    width=meta.width;
+    height=meta.height;
+    run=meta.run_id;
+    const instance=new VideoDecoder({
       output(frame) {
         try {
-          copy(f.canvas,frame,frame.displayWidth,frame.displayHeight);
-          const empty = f.btn.querySelector('.empty');
-          empty.hidden = true;
-          f.last = performance.now();
-          f.frames++;
-          const ms = Date.now()-frame.timestamp/1000;
-          if (ms >= 0 && ms < 30000) {
-            f.delays.push(ms);
-            if (f.delays.length > 150) f.delays.shift();
+          if (instance!==video || id!==getSelected()) return;
+          surface=$('pilot').hidden?preview:screen;
+          copy(surface,frame,frame.displayWidth,frame.displayHeight);
+          if (!last) {
+            $('feedState').hidden=$('screenState').hidden=true;
+            $('hud').hidden=false;
+            text('feedSize',frame.displayWidth+' × '+frame.displayHeight);
+            started=performance.now();
           }
-          if (getSelected() === f.id && !$('pilot').hidden) {
-            copy(screen,f.canvas,frame.displayWidth,frame.displayHeight);
-            $('screenState').hidden = true;
-            $('hud').hidden = false;
+          captured=frame.timestamp/1000;
+          last=performance.now();
+          const delay=last-captured;
+          if (delay>=0 && delay<30000) {
+            delays.push(delay);
+            if (delays.length>150) delays.shift();
           }
+          frames++;
         } finally { frame.close(); }
       },
-      error() { stop(f,'解码异常，等待关键帧'); askKeyframe(); }
+      error(error) {
+        if (instance!==video) return;
+        if (error?.name==='NotSupportedError') acceleration='no-preference';
+        stop('解码异常，等待关键帧');
+        askKeyframe(id);
+      }
     });
-    f.decoder.configure({codec,optimizeForLatency:true,hardwareAcceleration:'prefer-software'});
+    video=instance;
+    video.configure({codec,optimizeForLatency:true,hardwareAcceleration:acceleration});
   }
-  function packet(buffer) {
-    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 5) return;
-    const len = new DataView(buffer).getUint32(0);
-    if (len > 8192 || len+4 >= buffer.byteLength) return;
+  function packet(buffer,replay=false) {
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength<5) return;
+    const len=new DataView(buffer).getUint32(0);
+    if (len>8192 || len+4>=buffer.byteLength) return;
     let meta;
-    try { meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,len))); }
+    try { meta=JSON.parse(decoder.decode(new Uint8Array(buffer,4,len))); }
     catch { return; }
-    const f = feeds[meta.uav_id-1];
-    if (!f || meta.payload_len !== buffer.byteLength-len-4 || !Number.isFinite(meta.timestamp)) return;
-    f.bytes += buffer.byteLength;
-    if (!window.VideoDecoder) { stop(f,'浏览器不支持 H.264，请用 localhost 访问'); return; }
-    // Allow short bursts after a resize without retaining more than ~190 ms at 64 Hz.
-    const backlog = meta.fps >= 60 ? 12 : 5;
-    if (f.decoder && (f.run !== meta.run_id || f.codec !== meta.codec || f.decoder.decodeQueueSize > backlog)) {
-      stop(f,'同步关键帧中');
-      if (!meta.keyframe) askKeyframe();
+    const source=meta.uav_id;
+    if (!Number.isInteger(source) || source<1 || source>count ||
+        meta.payload_len!==buffer.byteLength-len-4 || !Number.isFinite(meta.timestamp)) return;
+    const now=performance.now();
+    arrivals[source-1]=now;
+    bytes+=buffer.byteLength;
+    if (source!==id || (focused && source!==focused)) return;
+    if (!window.VideoDecoder) { stop('请用支持 H.264 的本地浏览器'); return; }
+    if (video && (run!==meta.run_id || codec!==(meta.codec || 'avc1.42001f') ||
+        width!==meta.width || height!==meta.height || video.decodeQueueSize>(focused?2:5)))
+      stop('同步关键帧中');
+    if (!video && !meta.keyframe) {
+      askKeyframe(id);
+      return;
     }
-    if (!f.decoder && !meta.keyframe) return;
     try {
-      if (!f.decoder) start(f,meta);
-      f.decoder.decode(new EncodedVideoChunk({
-        type:meta.keyframe ? 'key' : 'delta',timestamp:Math.round(meta.timestamp*1000),
+      if (!video) start(meta);
+      streamBytes+=buffer.byteLength;
+      // Project camera capture onto performance.now() before decoding. Playback
+      // has no live clock. A future stamp cannot extend a control lease.
+      const age=replay?0:Date.now()-meta.timestamp-offset;
+      const acquired=now-(age < -100 ? 30000 : Math.max(0,Math.min(30000,age)));
+      video.decode(new EncodedVideoChunk({
+        type:meta.keyframe?'key':'delta',timestamp:Math.round(acquired*1000),
         data:new Uint8Array(buffer,4+len)
       }));
     } catch {
-      stop(f,'无法解码 H.264');
-      askKeyframe();
+      stop('无法解码 H.264');
+      askKeyframe(id);
     }
   }
-  let since = performance.now();
   function stats(replay) {
-    const now = performance.now(), elapsed = (now-since)/1000;
-    since = now;
-    let bytes = 0, fps = 0, active = 0;
-    for (const f of feeds) {
-      bytes += f.bytes;
-      if (f.last && now-f.last > 2500) stop(f,'视频流中断');
-      if (f.last) {
-        active++;
-        fps += f.frames/elapsed;
-        f.reading = {width:f.canvas.width,height:f.canvas.height,fps:f.frames/elapsed,
-          mbps:f.bytes*8/1e6/elapsed,delay:replay ? null : percentile(f.delays)};
-        const detail = f.btn.querySelector('.feedFoot');
-        detail.textContent = f.canvas.width+'×'+f.canvas.height+'   '+num(f.frames/elapsed)+' FPS';
-      }
-      f.bytes = 0;
-      f.frames = 0;
+    const now=performance.now(), elapsed=(now-since)/1000;
+    const active=arrivals.slice(0,count).filter(t=>t && now-t<2500).length;
+    if (last && now-last>2500) stop('视频流中断');
+    const mbps=active && elapsed>0 ? bytes*8/1e6/elapsed : null;
+    const delay=replay ? null : percentile(delays);
+    if (last && now-started>=450) {
+      const duration=(now-started)/1000;
+      reading={width:surface.width,height:surface.height,fps:frames/duration,
+        mbps:streamBytes*8/1e6/duration,delay,priority:!!focused};
+      text('feedRate',num(reading.fps)+' FPS');
+      frames=streamBytes=0;
+      started=now;
     }
-    const mbps = active ? bytes*8/1e6/elapsed : null;
-    const delay = replay ? null : percentile(feeds.flatMap(f => f.delays));
-    text('videoCount',active+' / 3');
+    bytes=0;
+    since=now;
+    text('feedAction',replay?'查看回放':'进入驾驶');
+    text('videoCount',focused?drone(focused)+' · 单路优先':active+' / '+count);
     text('bandwidth',unit(mbps,'Mbps',2));
     text('videoDelay',unit(delay,'ms'));
-    return {mbps,delay,fps:active ? fps/active : null};
+    return {mbps,delay,fps:reading?.fps??null};
   }
-  return {packet,stats,syncScreen,reading:id => feeds[id-1]?.reading ?? null,
-    fresh(id) { const last=feeds[id-1]?.last; return !!last && performance.now()-last<425; },
-    reset() { feeds.forEach(f => stop(f,'等待视频流')); }};
+  return {packet,stats,syncScreen,focus,clock,reading:key=>key===id?reading:null,
+    setCount(next) { count=next; syncScreen(); },
+    fresh(key) { return !!last && key===id && (!focused || key===focused && captured>=entered) && performance.now()-captured<425; },
+    reset() { arrivals.fill(0); clocks.length=offset=0; stop('等待视频流'); }};
 }

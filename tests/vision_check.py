@@ -15,9 +15,6 @@ def evaluate(entry):
     row = infer(args, MISSIONS[mission]['prompt'], (label, path.name, path.read_bytes()), mission)
     row.update(mission=mission, expected=expected)
     row['correct'] = row['event']==expected or mission=='forest' and row['event']=='fog' and expected=='normal'
-    if row['valid']:
-        text = json.loads(row['content'])['evidence']
-        row['chinese_start'] = '一' <= text[0] <= '龥'
     return row
 
 if __name__=='__main__':
@@ -39,10 +36,10 @@ if __name__=='__main__':
             jobs.extend((mission,label,expected,path) for path in photos)
     with ThreadPoolExecutor(3) as pool:
         rows=list(pool.map(evaluate,jobs))
-    for name in MISSIONS:
+    for name in ('forest','power','slide'):
         sub=[r for r in rows if r['mission']==name]
         print(name,len(sub),'valid',sum(r['valid'] for r in sub),'correct',sum(r['correct'] for r in sub),
-              'Chinese',sum(r.get('chinese_start',False) for r in sub))
+              'completion tokens',sum(r.get('completion_tokens') or 0 for r in sub))
     if args.report:
         args.report.write_text(json.dumps(rows,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
     assert all(r['valid'] for r in rows)

@@ -1,15 +1,22 @@
 {
   "forest": {
-    "prompt": "Classify the aerial photo. Is there a plume of gray smoke? Are there any orange flames? Output only JSON with keys event and evidence. Allowed event values: normal, fog, smoke, fire, both, unknown. Evidence must be a short description of visible features in Chinese.",
-    "events": ["normal", "fog", "smoke", "fire", "both", "unknown"]
+    "prompt": "Check the image for a gray smoke plume and orange flames. Distinguish uniform fog from smoke. Return only {\"event\":\"...\"} with one value: normal, fog, smoke, fire, both, unknown.",
+    "events": ["normal","fog","smoke","fire","both","unknown"]
   },
   "power": {
-    "prompt": "What is the orientation of the main electricity pylon in the photo? Reply only in JSON with the visible evidence and choose an event: upright, tilted, not_visible.",
-    "events": ["upright", "tilted", "not_visible"]
+    "prompt": "Inspect the main electricity pylon. Is the tower standing upright or leaning strongly to one side? Return only {\"event\":\"...\"} with one value: upright, tilted, not_visible.",
+    "events": ["upright","tilted","not_visible"]
   },
   "slide": {
-    "prompt": "Inspect this aerial image for fresh landslide debris. Look for a scoured hillside channel, mixed rocks and soil spreading into a fan, or deposits burying a road. A normal road or a ploughed field alone is insufficient. Reply in JSON with event normal, landslide or unknown and one sentence of visual evidence.",
-    "events": ["normal", "landslide", "unknown"],
-    "describe_first": true
+    "prompt": "Inspect for a landslide: a scoured hillside channel and a fan of rocks and earth, possibly covering a road. A field or a road alone is normal. Return only {\"event\":\"...\"} with one value: normal, landslide, unknown.",
+    "events": ["normal","landslide","unknown"]
+  },
+  "wildlife": {
+    "prompt": "Look carefully at the central area. Is an animal visible? Choose one label. Use pig for wild pigs. If only scenery, vehicles or plants are present use none. Return JSON only with event: deer, cow, pig, bear, sheep, tiger, none, unknown.",
+    "events": ["pig","cow","deer","sheep","tiger","bear","none","unknown"]
+  },
+  "rescue": {
+    "prompt": "Is a human visible in this outdoor image? Look for a human head, torso and limbs. Respond only with {\"event\":\"person\"} if visible, {\"event\":\"normal\"} if absent or {\"event\":\"unknown\"} if unclear.",
+    "events": ["person","normal","unknown"]
   }
 }

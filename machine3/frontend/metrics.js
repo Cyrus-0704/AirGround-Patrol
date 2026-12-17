@@ -35,9 +35,9 @@ export function metrics(send) {
     graph('simCharts','utilization','累计可用算力利用率','#54efc6','%',1),
     graph('simCharts','throughput','累计平均吞吐量','#8fc8ff','任务/s',1),
     graph('simCharts','avg_wait_ms','平均等待','#ffc078','ms',1),
-    graph('metricCharts','fps','单路平均帧率','#4cdebb','FPS',1),
+    graph('metricCharts','fps','当前设备解码帧率','#4cdebb','FPS',1),
     graph('metricCharts','mbps','视频下行','#70bfff','Mbps',2),
-    graph('metricCharts','delay','视频延迟 P95','#ffc078','ms'),
+    graph('metricCharts','delay','当前图传延迟 P95','#ffc078','ms'),
     graph('metricCharts','rtt','飞行端往返 P95','#aaabff','ms')
   ];
   $('scheduler').innerHTML = Object.entries(schedules).map(([k,s]) => '<option value="'+k+'">'+s+'</option>').join('');
@@ -83,10 +83,33 @@ export function metrics(send) {
     container.prepend(line);
     if (container.childElementCount > 80) container.lastChild.remove();
   }
+  const pipeline = document.createElement('div');
+  pipeline.id='virtualStages';
+  $('simCharts').before(pipeline);
+  function showPipeline(s) {
+    const p=s.pipeline;
+    pipeline.hidden=!p || s.mode!=='SHADOW';
+    if(pipeline.hidden)return;
+    const pending=p.submitted-p.completed;
+    const rows=[
+      ['存储读取',p.read],['CPU 解码',p.cpu],
+      ['GPU 推理',{running:p.gpu_running,capacity:s.total-s.failed,queued:p.gpu_submitted-p.gpu_completed-p.gpu_running}],
+      ['存储写回',p.write]
+    ];
+    pipeline.innerHTML='<div class="metricline">仿真任务流<b>'+(p.active?num(p.sources)+' 路输入':pending?'排空中':'等待图传')+'</b></div>'+
+      '<div class="flowRate">'+(p.active?'扩展至 '+num(p.rate)+' 个任务 / 秒':'由实机关键帧触发')+'</div>'+
+      rows.map(([name,r])=>'<div class="flowStep" title="排队 '+num(r.queued)+' 项"><span>'+name+
+        '</span><b>'+num(r.running)+' / '+num(r.capacity)+'</b><meter min="0" max="'+Math.max(1,r.capacity)+
+        '" value="'+r.running+'" aria-label="'+name+'占用"></meter></div>').join('')+
+      metric('累计读入',unit(p.read_bytes/1048576,'MiB',1))+metric('累计写出',unit(p.write_bytes/1048576,'MiB',1))+
+      metric('完成写回',num(p.completed))+metric('实机任务影子副本',num(p.shadow_running)+' 运行中')+
+      (p.dropped?metric('超出容量未接收',num(p.dropped)):'');
+  }
   function renderCluster() {
     const s = sim || {};
+    showPipeline(s);
     $('kpis').innerHTML = [
-      ['虚拟 GPU',s.total],['运行中',s.running],['空闲',s.idle],['故障',s.failed],['排队任务',s.queued],['已完成任务',s.completed]
+      ['虚拟 GPU',s.total],['运行中'+(s.total?' · '+Math.round(100*s.running/s.total)+'%':''),s.running],['空闲',s.idle],['故障',s.failed],['排队任务',s.queued],['已完成任务',s.completed]
     ].map(([label,value]) => kpi(label,num(value))).join('');
     $('simStats').innerHTML = metric('重调度任务',num(s.retried))+metric('待恢复任务',num(s.recovering))+
       metric('恢复时间',unit(s.recovery_ms,'ms',1))+metric('P95 总耗时',unit(s.p95_ms,'ms',1));
@@ -132,6 +155,16 @@ export function metrics(send) {
   }
   function showModel() {
     const m = model || {};
+    const stats = $('screenStats');
+    stats.hidden = !Number.isFinite(m.screened);
+    if (!stats.hidden) {
+      const state = m.enabled===false ? '已暂停' : !m.screen_enabled ? '初筛未启用' : '本轮累计';
+      stats.innerHTML = '<h2>实机分流 <small>'+(replay ? '回放 · ' : '')+state+'</small></h2>'+
+        metric('YOLO 初筛',num(m.screened))+metric('未送 Qwen',num(m.filtered))+
+        metric('初筛过滤率',rate(m.filtered,m.screened))+metric('候选送复核',num(m.forwarded))+
+        metric('自动直送',num(m.fallback))+metric('手动直送',num(m.direct));
+      stats.title='初筛过滤率 = 未送 Qwen 的帧数 / YOLO 成功初筛的帧数。自动直送和手动直送均不计入。';
+    }
     $('modelKpis').innerHTML = [
       ['有效响应率',rate(m.success,m.success+m.failed)],['平均推理',num(m.mean_ms,1),'ms'],['推理 P95',num(m.p95_ms,1),'ms'],
       ['显存占用',num(m.vram_mb),'MiB'],['GPU 利用率',num(m.gpu_pct,1),'%'],['待处理',num(m.pending)]

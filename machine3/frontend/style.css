@@ -56,7 +56,6 @@ nav button.active i{color:var(--mint)}
 #offline,#toast{position:fixed;top:calc(var(--head) + 10px);left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:12px;border:1px solid #86653f;background:#372c1ff5;color:#ffe1b7;z-index:10;pointer-events:none;box-shadow:0 10px 38px #0006}
 #toast{top:auto;bottom:30px;border-color:#566273;background:#303943f5;color:#fff;max-width:90vw}
 main{height:calc(100dvh - var(--head));min-height:625px;display:grid;gap:var(--gap);padding:var(--gap)}
-#overview{grid-template-columns:clamp(222px,17.5vw,340px) minmax(0,1fr) clamp(250px,21.7vw,430px);grid-template-rows:minmax(0,1fr) clamp(144px,20vh,244px)}
 .panel,.kpis{background:linear-gradient(145deg,#1c2027 0,var(--panel) 46%);border:1px solid #ffffff1c;border-radius:16px;overflow:hidden;box-shadow:inset 0 1px 0 #ffffff05,0 4px 14px #0001}
 .heading{height:var(--bar);padding:0 var(--pad);flex:none;justify-content:space-between;gap:9px;border-bottom:1px solid var(--edge)}
 .heading>span:not(.tag){font-size:13px;color:var(--muted)}
@@ -64,24 +63,9 @@ main{height:calc(100dvh - var(--head));min-height:625px;display:grid;gap:var(--g
 .tag,.count{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 9px;border-radius:16px;font-size:12px;font-weight:600;letter-spacing:.015em;color:#d3dce8;background:#343b45}
 .tag.on,.tag.ok,.tag.normal{color:#85ffdb;background:#184139}
 .tag.fire,.tag.both{color:#ffafa4;background:#522a29}
-.tag.smoke,.tag.pending,.tag.tower,.tag.wire,.tag.debris,.tag.blocked{color:#ffd594;background:#4b3823}
+.tag.smoke,.tag.pending,.tag.tower,.tag.wire,.tag.debris,.tag.blocked,.tag.person,.tag.tiger{color:#ffd594;background:#4b3823}
 .tag.fog{color:#abd9ff;background:#293e55}
 .fleet,.streams,.events,.situation,.cockpit,.journal,.simMetrics,.heat,.simControls{display:flex;flex-direction:column}
-#fleet{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));flex:1;gap:9px;padding:11px}
-.aircraft{display:flex;flex-direction:column;justify-content:space-evenly;align-items:stretch;gap:4px;border-radius:12px;text-align:left;background:#242830;border-color:transparent;padding:8px clamp(10px,.9vw,18px)}
-.aircraft.selected{background:linear-gradient(110deg,color-mix(in srgb,var(--uav) 15%,#161b21),color-mix(in srgb,var(--uav) 6%,#161b21));border-color:color-mix(in srgb,var(--uav) 68%,transparent)}
-.aircraft .name,.aircraft .readings,.aircraft .name strong{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.name strong{font:650 16px var(--sans);letter-spacing:.025em}
-.name svg{color:var(--uav);width:23px;height:23px}
-.name small{font-size:12px;color:var(--muted)}
-.name small.live{color:var(--uav);font-weight:600}
-.readings>span{display:flex;flex-direction:column;gap:2px}
-.readings b{font-size:clamp(15px,1.15vw,20px);font-weight:600}
-.readings small{font-size:12px}
-.readings em{font-size:11px;font-style:normal;margin-left:3px;color:var(--muted)}
-.chargeBar{height:3px;background:#ffffff1f;border-radius:5px}
-.chargeBar span{display:block;height:100%;background:var(--uav);border-radius:inherit}
-.chargeBar span.low{background:var(--red)}
 .network{padding:13px var(--pad) 15px;border-top:1px solid var(--edge);flex:none}
 .network h3,.heatBody h3,.simBody h3{display:flex;align-items:center;justify-content:space-between}
 .network h3{margin-bottom:9px}
@@ -99,9 +83,7 @@ main{height:calc(100dvh - var(--head));min-height:625px;display:grid;gap:var(--g
 .mapHeader{left:14px;top:14px;gap:9px;flex-wrap:wrap;max-width:calc(100% - 75px)}
 .mapLabel{padding:0 12px;min-height:36px;gap:7px;font-size:13px}
 .mapLabel i{color:var(--mint)}
-.mapLabel select{background:transparent;padding:3px 4px 3px 0;font-weight:600;border:none}
-.mapLabel select:disabled{color:#e8ebf0}
-.mapLabel option{background:var(--panel)}
+.mapLabel strong{white-space:nowrap;font-weight:600}
 .mapLabel span{color:#d4dce4;font-size:12px;padding-left:10px;border-left:1px solid #ffffff4d}
 .mapTools{right:14px;bottom:16px;flex-direction:column;overflow:hidden}
 .mapTools button{width:36px;height:36px;padding:0;background:none;border:none;border-radius:0;font-size:19px}
@@ -120,20 +102,11 @@ main{height:calc(100dvh - var(--head));min-height:625px;display:grid;gap:var(--g
 .actionbar .sceneControls{flex:1 0 auto;min-width:max-content;justify-content:flex-end;border-left:1px solid var(--line);padding-left:9px}
 [data-cmd=SPAWN_FIRE] i{color:var(--amber)}
 .sceneControls .active{border-color:#c38e53;color:#ffdbac;background:#453323}
-#streams{flex:1;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:9px;padding:10px}
 .feed,.screen{background:#06070a;position:relative;overflow:hidden;padding:0}
 .feed{isolation:isolate;border-radius:10px;border:1px solid #ffffff20;display:block}
-.feed.selected{border-color:var(--uav)}
 .feed canvas,.screen>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .feed .empty,.screen .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px;color:#b3c0cf;background:radial-gradient(ellipse at center,#202931,#10141a 83%)}
 .feed .empty i{color:#aebecd}
-.feedTop,.feedFoot{display:flex;justify-content:space-between;align-items:center;position:absolute;left:0;right:0;padding:10px 12px;color:white;font-size:12px;font-weight:600;letter-spacing:.025em;text-shadow:0 1px 3px #000}
-.feedTop{top:0;background:linear-gradient(#020306cc,transparent)}
-.feedTop span{display:flex;align-items:center;gap:7px}
-.feedTop span:before{content:"";height:7px;width:7px;border-radius:50%;background:var(--uav)}
-.feedTop svg{width:16px;height:16px;color:white}
-.feedFoot{bottom:0;background:linear-gradient(transparent,#020306cc);white-space:pre}
-.feedFoot:empty{display:none}
 .events,.journal{grid-column:1/-1}
 .tools{gap:14px;font-size:12px;color:var(--muted)}
 .tablewrap{flex:1;overflow:auto}
@@ -217,6 +190,11 @@ kbd{border:1px solid #ffffff30;border-bottom-width:2px;border-radius:6px;backgro
 .shortcuts summary::marker,dialog summary::marker{color:var(--mint)}
 /* Compute and experiment views share the same hierarchy and tabular scale. */
 #cluster{grid-template-columns:clamp(215px,17.5vw,310px) minmax(0,1fr) clamp(223px,19.5vw,355px);grid-template-rows:auto minmax(420px,1fr) clamp(105px,14vh,175px);min-height:660px}
+.clusterTotals{grid-column:1/-1}
+#kpis{background:none;border:none;box-shadow:none}
+#screenStats{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 16px;padding:9px var(--pad);border-bottom:1px solid #53efc632;background:#15353180}
+#screenStats h2,#screenStats .metricline:nth-child(4) b{color:var(--mint)}
+#screenStats .metricline{gap:6px;white-space:nowrap}
 .kpis{display:flex;align-items:stretch;grid-column:1/-1;padding-block:clamp(12px,1.5vh,21px)}
 .kpi{flex:1;display:flex;flex-direction:column;gap:4px;padding:0 var(--pad);align-items:flex-start}
 .kpi+.kpi{border-left:1px solid var(--edge)}
@@ -251,6 +229,16 @@ kbd{border:1px solid #ffffff30;border-bottom-width:2px;border-radius:6px;backgro
 .gpu{background:#476074;border-radius:1px;flex:1}
 #simCharts{display:grid;gap:13px;flex:1;min-height:225px;padding:var(--pad)}
 #simStats{padding:0 var(--pad) var(--pad);flex:none}
+#virtualStages{flex:none;padding:12px var(--pad);border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
+#virtualStages>.metricline:first-child b{color:var(--mint)}
+#virtualStages .flowRate{color:var(--muted);font-size:12px;margin:4px 0 12px}
+.flowStep{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:5px;font-size:12px;margin:9px 0}
+.flowStep b{text-align:right;white-space:nowrap;font-weight:550}
+.flowStep meter{display:block;width:100%;height:5px;grid-column:1/-1;appearance:none;border:0;border-radius:4px;background:var(--raised)}
+.flowStep meter::-webkit-meter-bar{background:var(--raised);border:0;height:5px}
+.flowStep meter::-webkit-meter-optimum-value{background:var(--mint);border-radius:4px}
+#virtualStages .metricline{font-size:12px;flex-wrap:wrap;gap:3px}
+#virtualStages .metricline b{font-size:12px}
 .chartBlock{display:flex;flex-direction:column;min-height:55px}
 .chartBlock .spark{min-height:22px;flex:1}
 #simLog{padding:6px var(--pad)}
@@ -278,6 +266,8 @@ dialog .heading button{background:none;border:none}
 .modelVerdict{padding:14px 16px 18px}
 .modelVerdict h3{margin:7px 0 4px;color:var(--mint);font-size:21px}
 .modelVerdict h3.alert{color:var(--red)}
+.modelVerdict h3.neutral{color:var(--muted)}
+.modelVerdict h3.pending{color:var(--amber)}
 .modelVerdict small{font-size:12px;letter-spacing:.03em}
 #detailContent .modelEvidence img{border-radius:0}
 #detailContent .facts b{font-size:14px}
@@ -289,7 +279,7 @@ dialog .heading button{background:none;border:none}
 .dialogButtons span{margin-right:auto;color:var(--muted)}
 @media(min-width:1600px){
   #pilot{grid-template-columns:minmax(0,1fr) clamp(335px,calc(100vw - 171vh + 104px),405px)}
-  .identity span,nav button,.readings small,.mapLegend,.tag,.heading>span:not(.tag),.feedTop,.feedFoot,.name small,.connections,.metricline,.mapLabel,.pilotWeather,.simBody label,.simBody select,.simBody button{font-size:14px}
+  .identity span,nav button,.readings small,.mapLegend,.tag,.heading>span:not(.tag),.name small,.connections,.metricline,.mapLabel,.pilotWeather,.simBody label,.simBody select,.simBody button{font-size:14px}
   h2{font-size:16px}
   .facts,.keys,.actionbar button,.sceneControls button,.switches button,.pilotBar .tools button,.analysisHeading>span,.network h3 span,table,button.plain{font-size:14px}
   th,.heading select,.tools{font-size:13px}
@@ -354,10 +344,7 @@ dialog .heading button{background:none;border:none}
 }
 @media(max-height:830px){
   :root{--gap:10px;--pad:13px}
-  #fleet,#streams{padding:8px;gap:7px}
-  .aircraft{padding:6px 10px;gap:3px}
   .name svg{width:19px;height:19px}
-  .readings>span{gap:0}
   .network{padding:9px var(--pad)}
   .network h3{margin:0 0 3px}
   .network .spark{height:26px;margin:1px 0}
@@ -385,7 +372,6 @@ dialog .heading button{background:none;border:none}
 @media(max-width:1320px){
   nav button{padding:7px 10px}
   .connections{gap:12px}
-  #overview{grid-template-columns:209px minmax(0,1fr) minmax(236px,22vw)}
   #mainControls button i{display:none}
   #mainControls button.primary i{display:inline-flex}
   #mainControls button{font-size:12px;padding:8px 7px}
@@ -398,11 +384,7 @@ dialog .heading button{background:none;border:none}
   .identity span,.connections time{display:none}
   .identity{gap:7px}
   nav button{font-size:14px}
-  #overview{grid-template-columns:194px minmax(0,1fr) 213px}
   .actionbar .sceneControls{border:none;padding-left:0;min-width:100%}
-  .readings b{font-size:14px}
-  .readings small{font-size:11px}
-  .readings em{font-size:10px;margin-left:2px}
   .name strong{font-size:14px}
   .mapLabel span{display:none}
   #cluster{grid-template-columns:184px minmax(0,1fr) 193px}
@@ -430,9 +412,7 @@ dialog .heading button{background:none;border:none}
   #overview,#cluster,#pilot{display:flex;flex-direction:column}
   .situation{order:-1}
   .mapspace{height:53vh;min-height:350px;flex:auto}
-  #fleet,#streams{grid-template-rows:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
   .feed{aspect-ratio:16/10}
-  .fleet .network{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px 16px}
   .network h3{grid-column:1/-1}
   .network .spark{display:none}
   .events{height:260px}
@@ -459,10 +439,7 @@ dialog .heading button{background:none;border:none}
 @media(max-width:650px){
   nav i,.connections button,.heading .lamp,.pilotBar h2,.mapLabel span{display:none}
   .identity span{display:none}
-  #fleet,#streams{grid-template-columns:1fr}
-  .aircraft{gap:6px;padding:11px}
   .feed{aspect-ratio:16/9}
-  .fleet .network{display:block}
   .mapLegend{font-size:11px;gap:8px;padding:0 8px;left:8px;bottom:10px}
   .mapLegend span:before{width:11px}
   .mapLegend span{gap:4px}
@@ -516,10 +493,6 @@ dialog .heading button{background:none;border:none}
   header nav button{padding-block:4px;font-size:13px}
   header .identity svg{width:30px;height:30px}
   #overview,#pilot,#analysis{min-height:507px}
-  #overview{grid-template-rows:minmax(0,1fr) clamp(116px,21vh,142px)}
-  #fleet,#streams{padding:6px;gap:5px}
-  .aircraft{padding:4px 8px;gap:3px}
-  .readings b{font-size:15px}
   .name strong{font-size:14px}
   .fleet .network{padding:5px 10px}
   .network .spark{height:17px}
@@ -537,5 +510,123 @@ dialog .heading button{background:none;border:none}
   .modelVerdict h3{font-size:17px;margin:3px 0 2px}
   .dialogButtons{padding-block:7px}
   .dialogButtons button{padding:6px 10px}
+}
+.equipment {container:equipment / inline-size}
+.fleet{container-type:inline-size}
+.fleet .heading{height:40px;padding-inline:10px;gap:4px}
+.fleet .heading h2{font-size:14px;gap:6px}
+.fleet .heading select{max-width:46%;font-size:12px;padding:3px 5px}
+#fleetCount{padding:2px 6px;color:#a3f0da;background:#25413e}
+#fleetGroups{display:flex;flex:none;padding:3px 8px;gap:4px;border-bottom:1px solid var(--edge)}
+#fleetGroups button{flex:1;padding:3px 0;background:none;border:0;border-radius:6px;font-size:12px;color:var(--muted)}
+#fleetGroups button:hover{background:#ffffff0f}
+#fleetGroups [aria-pressed=true]{color:var(--mint);background:#20443c}
+#fleetEmpty{flex:1;display:grid;place-items:center;color:var(--muted);font-size:13px}
+#overview #fleet{position:relative;display:flex;flex:1;flex-direction:column;overflow:auto;padding:3px 6px;gap:0}
+#fleet .aircraft{display:grid;align-items:center;grid-template-columns:minmax(78px,1.48fr) minmax(52px,1fr) minmax(0,1.65fr) minmax(35px,.7fr);flex:none;padding:0 6px;height:clamp(24px,6.6666%,44px);gap:3px;background:none;border:0;border-radius:5px;color:#bac5cf;font-size:12px;font-weight:450;text-align:left}
+#fleet .aircraft:hover{background:#ffffff0e}
+#fleet .aircraft.selected{background:#1d403b;box-shadow:inset 3px 0 var(--mint);color:#ebfffa}
+#fleet .aircraft strong{display:flex;align-items:center;gap:6px;color:#f3f6fc;font-weight:600}
+#fleet .aircraft strong svg{width:16px;height:16px;color:#9cb5cc}
+#fleet .aircraft.selected strong svg{color:var(--mint)}
+#fleet .aircraft.alert strong svg{color:var(--amber)}
+#fleet .aircraft:focus-visible{outline-offset:-2px}
+#fleet .aircraft b{font-weight:550;text-align:right;color:#d3deeb}
+#fleet .aircraft span{overflow:hidden;text-overflow:ellipsis}
+#fleet .aircraft.alert strong,#fleet .aircraft b.low,#vehiclePower.low{color:var(--amber)}
+#vehicleSummary{flex:none;padding:7px 11px;background:#20332f80;border-top:1px solid var(--edge)}
+#vehicleSummary>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:3px}
+#vehicleTitle{font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#vehiclePower{color:var(--mint);font-size:14px}
+#vehicleReadings{font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#c8d3de;margin-top:2px}
+#networkInfo{position:fixed;inset:calc(var(--head) + var(--gap) + 41px) auto auto var(--gap);margin:0;width:min(330px,96vw);padding:0;color:var(--fg);box-shadow:0 16px 40px #0008}
+#networkInfo .heading{height:40px}
+#networkInfo .network{border:0}
+#networkInfo .heading button,#showNetwork{background:transparent;border-color:transparent;padding:3px 5px;border-radius:6px;font-size:12px}
+#showNetwork{margin-left:auto;color:var(--muted);gap:4px}
+#showNetwork i svg{width:15px;height:15px}
+#showNetwork:hover,#showNetwork:focus-visible,#networkInfo .heading button:hover{color:var(--mint);background:#ffffff0d}
+#networkInfo #networkState{margin-left:auto;color:var(--mint)}
+@media(max-width:960px){#networkInfo{inset:0;margin:auto}}
+#heliStatus{display:flex;align-items:center;justify-content:space-between;gap:5px;flex:none;padding:6px 11px;border-top:1px solid var(--edge);font-size:12px;color:var(--muted);white-space:nowrap}
+#heliStatus.active{background:#ff9f4310}
+#heliStatus.active #heliPhase{color:var(--amber)}
+#heliPhase{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (min-width:270px){
+  #fleet .aircraft{font-size:13px;padding-inline:8px}
+  #vehicleTitle{font-size:14px}
+}
+@container (max-width:295px){
+  #fleet .aircraft{font-size:12px;padding-inline:5px}
+  #fleetCount{padding-inline:3px;font-size:11px}
+  #heliStatus{font-size:11px;gap:3px;padding-inline:6px}
+}
+#historyDialog[open]{width:min(94vw,1380px);height:86dvh;display:flex;flex-direction:column}
+#historyDialog #modelStatus{display:none}
+#historyDialog .truncate{white-space:normal;max-width:34vw}
+#historyDialog table{min-width:805px}
+#historyDialog #eventTable td{padding-block:10px}
+#historyDialog .heading,.visionSplit .heading{gap:6px}
+#historyDialog .tools,#historyDialog .heading h2,.visionSplit .tools,.visionSplit .heading h2{white-space:nowrap}
+#historyDialog table th:nth-child(2){min-width:137px}
+#historyDialog .tools,.visionSplit .tools{gap:8px}
+#expandEvents svg{width:15px;height:15px}
+#loadEvents{color:var(--amber)}
+@media(max-width:620px){
+  #expandEvents span,#historyDialog #eventCount,.visionSplit #eventCount{display:none}
+  #historyDialog .heading,.visionSplit .heading{padding-inline:7px}
+}
+@container equipment (min-width:420px){
+  #fleet .aircraft{font-size:14px;padding-inline:13px}
+  #fleetGroups button,#vehicleReadings,#heliStatus{font-size:13px}
+  #vehicleSummary{padding:10px 14px}
+}
+.equipment .streams .heading{height:38px;padding-inline:11px;gap:4px}
+.streams h2{font-size:13px;font-weight:600;letter-spacing:.01em;gap:6px;white-space:nowrap}
+.streams .tools{gap:5px}
+.streams #feedRate{font-size:12px;margin-right:4px;white-space:nowrap}
+.streams .tools button{width:26px;height:25px;font-size:19px;font-weight:400;padding:0;border-radius:6px}
+.equipment .feed{flex:1;width:100%;min-height:0;border:none;border-radius:0}
+.equipment .feed .empty{font-size:13px}
+.equipment .feed:focus-visible{outline-offset:-3px}
+.feedFoot{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;gap:6px;
+  background:linear-gradient(transparent,#030b10ce);color:#fff;font-size:12px;font-weight:500;
+  text-shadow:0 1px 3px #000;padding:23px 12px 9px}
+#feedSize{margin-right:auto}
+.feedFoot svg{height:14px;width:14px}
+.feed:is(:hover,:focus-visible) #feedAction{color:var(--mint)}
+#pilotIds{overflow-x:auto;scrollbar-width:thin}
+#pilotIds button{font-size:12px;padding:5px clamp(5px,.55vw,12px);flex:none}
+#pilotIds .car:not(.selected){color:#ffdb91}
+#pilotIds.fleetGrid{display:grid;grid-template-columns:repeat(var(--airColumns),minmax(24px,1fr)) repeat(3,minmax(38px,1.45fr));grid-template-rows:repeat(2,25px);gap:2px;flex:1;max-width:845px}
+#pilotIds.fleetGrid button{min-width:0;padding:0 2px;align-self:stretch;border-radius:6px;font-variant-numeric:tabular-nums}
+#pilotIds.fleetGrid .car{grid-area:var(--row)/var(--col)}
+#pilotIds.fleetGrid .selected{background:#1e433b;border-color:#57b8a7}
+.pilotBar:has(.fleetGrid){height:74px}
+#pilot.focus .pilotBar:has(.fleetGrid)~.screen .hudTop{top:89px}
+@media(max-width:1170px){
+  #pilot:not(.focus) .pilotBar:has(.fleetGrid){flex-wrap:wrap;justify-content:center;gap:5px;height:auto;padding:6px 9px}
+  #pilot:not(.focus) #pilotIds.fleetGrid{flex-basis:100%}
+}
+@media(max-width:740px){
+  #pilotIds.fleetGrid{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(4,25px)}
+  #pilotIds.fleetGrid .car{grid-area:auto}
+}
+#vehicleKeys{padding-top:0}
+#pilotQuality{padding:6px 5px;font-size:12px;border-radius:8px}
+@media(max-width:1550px){.pilotBar h2{display:none}}
+@media(max-width:1210px){.pilotBar .tools,.pilotBar .tools button{gap:4px}.pilotBar .tools button{padding-inline:5px}}
+@media(max-width:740px){.pilotBar .tools{max-width:100%;overflow-x:auto;justify-content:flex-start}}
+@media(max-height:810px){#detailContent .facts{gap:6px 8px}}
+@media(min-width:961px) and (max-height:705px){
+  #screenStats{padding-block:5px}
+}
+@media(max-width:960px){
+  .pilotBar{flex-wrap:wrap;justify-content:center;height:auto;padding-block:6px}
+  #pilotIds{max-width:100%}
+}
+@media(max-width:650px){
+  #screenStats{display:grid;grid-template-columns:1fr 1fr}
+  #screenStats h2{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

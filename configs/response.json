@@ -5,11 +5,8 @@
     "strict": true,
     "schema": {
       "type": "object",
-      "properties": {
-        "event": {"type": "string"},
-        "evidence": {"type": "string", "minLength": 1, "pattern": "^[一-龥][^\"\\n]{5,96}$"}
-      },
-      "required": ["event", "evidence"],
+      "properties": {"event": {"type": "string"}},
+      "required": ["event"],
       "additionalProperties": false
     }
   }

@@ -46,8 +46,6 @@ def parse_content(content, events=EVENTS):
     if not isinstance(content, str):
         return None
     text = content.strip()
-    if text.startswith("\x60\x60\x60") and text.endswith("\x60\x60\x60"):
-        text = text.split("\n", 1)[-1][:-3].strip()
     try:
         obj = json.loads(text)
     except ValueError:
@@ -56,7 +54,7 @@ def parse_content(content, events=EVENTS):
         return None
     if not isinstance(obj.get("event"), str) or obj["event"] not in events:
         return None
-    if not isinstance(obj.get("evidence"), str) or not obj["evidence"].strip():
+    if set(obj) != {"event"}:
         return None
     return obj["event"]
 
@@ -66,12 +64,8 @@ def infer(args, prompt, sample, mission="forest"):
     url = "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii")
     fmt = json.loads((ROOT / "configs/response.json").read_text(encoding="utf-8"))
     fmt["json_schema"]["schema"]["properties"]["event"]["enum"] = MISSIONS[mission]["events"]
-    if MISSIONS[mission].get("describe_first"):
-        props = fmt["json_schema"]["schema"]["properties"]
-        props["evidence"].pop("pattern",None)
-        props["event"] = props.pop("event")
     body = {
-        "model": args.model, "max_tokens": 256, "temperature": 0,
+        "model": args.model, "max_tokens": 24, "temperature": 0,
         "response_format": fmt,
         "chat_template_kwargs": {"enable_thinking": False},
         "messages": [{"role": "user", "content": [
@@ -85,8 +79,10 @@ def infer(args, prompt, sample, mission="forest"):
     try:
         with HTTP.open(req, timeout=90) as res:
             response = json.load(res)
+        record["completion_tokens"] = response.get("usage", {}).get("completion_tokens")
         record["content"] = response["choices"][0]["message"]["content"]
-        event = parse_content(record["content"], MISSIONS[mission]["events"])
+        if response["choices"][0].get("finish_reason","stop") == "stop":
+            event = parse_content(record["content"], MISSIONS[mission]["events"])
         if event is None:
             record["error"] = "Invalid structured response"
     except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:

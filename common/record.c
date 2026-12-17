@@ -58,7 +58,7 @@ static void replay_one(void) {
     free(data);
 }
 void replay_tick(void) {
-    // Three 60 Hz streams plus telemetry can have multiple records due each poll.
+    // Concurrent video streams plus telemetry can have multiple records due each poll.
     for (int count=0; file && count<32; count++) {
         replay_one();
         if (pending || mono_ms()<start) break;

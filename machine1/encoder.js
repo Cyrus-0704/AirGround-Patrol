@@ -1,4 +1,5 @@
 /* One Annex-B access unit per packet, in decode order. */
+import {vehicleName} from '../assets/fleet.js'
 const utf8 = new TextEncoder()
 
 export class CameraStream {
@@ -63,6 +64,7 @@ export class CameraStream {
     } catch (err) {
       if (gen === this.generation) this.useFFmpeg(err)
     }
+    if (gen !== this.generation) return
     this.ready = true
     this.changed()
   }
@@ -78,12 +80,12 @@ export class CameraStream {
     this.closing()
     this.fallback = true
     this.changed()
-    console.warn('UAV-' + this.id + ' 使用本地 FFmpeg 转码', err.message)
+    console.warn(vehicleName(this.id) + ' 使用本地 FFmpeg 转码', err.message)
   }
 
   post(meta, payload) {
     const socket = this.getSocket()
-    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 512000) {
+    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > (this.driving?175000:512000)) {
       this.force = true
       if (meta.capture) this.capture = true
       return
@@ -98,20 +100,27 @@ export class CameraStream {
     ++this.sent
   }
 
-  draw(src, state, now) {
+  draw(src, state, now, fps=this.fps) {
     if (!this.ready) return
-    this.due = Math.max(this.due + this.period, now)
+    this.due = fps<1 ? now+1000/fps : Math.max(this.due + 1000/fps, now+500/fps)
     const {width, height} = this.canvas
     this.context.drawImage(src, 0, 0, width, height, 0, 0, width, height)
-    if (this.getSocket()?.readyState !== WebSocket.OPEN || this.busy || this.encoder?.encodeQueueSize > 2) return
+    if (this.getSocket()?.readyState !== WebSocket.OPEN || this.busy || this.encoder?.encodeQueueSize > (this.driving?1:2)) return
     const meta = {
       run_id: this.runId, uav_id: this.id, frame_id: ++this.serial, timestamp: Date.now(),
       position: [state.x, state.y, state.z],
       rotation: [state.yaw, state.pitch, state.roll],
       gimbal: state.gimbal, pan: state.pan, mission: state.mission || 'forest',
       camera_rotation: [state.yaw + state.pan, state.cameraPitch, state.cameraRoll],
-      keyframe: true, codec: this.fallback ? 'jpeg' : this.avc, width, height, fps:this.fps
+      keyframe: true, codec: this.fallback ? 'jpeg' : this.avc, width, height, fps:Math.max(1,fps)
     }
+    // Keep video available during climb-out. Until the survey camera starts at
+    // 40 m, an automatic flight mostly sees its own pad and equipment.
+    if(state.mode==='LANDED'||state.mode==='SWAP'||(!state.ground &&
+      state.altitude<(state.mode==='AUTO'?40:10)))meta.parked=true
+    const position=state.navigation?.contact ?? state.survey?.contact
+    if(Array.isArray(position))meta.contact=position.slice()
+    if(state.mission==='forest' && state.fireEpoch!=null)meta.fire_epoch=state.fireEpoch
     if (this.capture) {
       meta.capture = true
       this.capture = false
@@ -125,11 +134,13 @@ export class CameraStream {
       const gen = this.generation
       this.canvas.toBlob(async blob => {
         try {
-          if (blob && gen === this.generation) this.post(meta, new Uint8Array(await blob.arrayBuffer()))
+          const bytes=blob && new Uint8Array(await blob.arrayBuffer())
+          if (bytes && gen===this.generation) this.post(meta,bytes)
+          else if (meta.capture) this.capture=true
         } finally {
           this.busy = false
         }
-      }, 'image/jpeg', 0.83)
+      }, 'image/jpeg', this.driving ? .75 : .83)
       return
     }
     const stamp = Math.round(now * 1000)

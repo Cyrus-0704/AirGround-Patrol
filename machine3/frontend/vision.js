@@ -1,13 +1,21 @@
 import {drone, time, unit, icon} from './ui.js';
+import {ids as channels} from '../../assets/fleet.js';
 
-const labels = {
+export const labels = {
   normal:'未见异常', fog:'云雾', smoke:'疑似烟雾', fire:'疑似明火', both:'疑似烟火',
   tower:'疑似杆塔倾斜', wire:'疑似导线异常', debris:'疑似泥石流堆积', blocked:'疑似道路阻断',
-  unknown:'未判定'
+  unflagged:'初筛未命中', cow:'牛', sheep:'羊', pig:'猪', wild_boar:'野猪', tiger:'疑似虎', deer:'鹿', other_animal:'其他动物',
+  bear:'疑似棕熊', person:'人影待核实', unknown:'未判定'
 };
-const phases = {requested:'等待取帧', sampled:'已取帧', queued:'排队中', inferencing:'推理中',
+export const routes = {filtered:'YOLO 初筛 · 未送 Qwen', candidate:'YOLO → Qwen 复核',
+  manual:'手动直送 Qwen', fallback:'自动直送 Qwen'};
+export function elapsed(item) {
+  if (!item) return '';
+  const ms = item.route==='filtered' ? item.screen_ms : item.ms+(item.screen_ms||0);
+  return Number.isFinite(ms) ? unit(ms,'ms') : '';
+}
+const phases = {requested:'等待取帧', sampled:'已取帧', queued:'排队中', screening:'YOLO 初筛中', inferencing:'推理中',
   completed:'等待结果', failed:'分析失败', skipped:'已跳过'};
-const channels = [1,2,3];
 const key = item => item.task_id || JSON.stringify([item.run_id,item.id,item.frame_id]);
 const manual = item => item?.manual || item?.capture;
 const mark = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+
@@ -22,6 +30,7 @@ function title(item) {
 function tone(item) {
   if (!item) return 'idle';
   if (item.error || item.event === 'unknown') return 'warning';
+  if (item.event === 'unflagged') return 'idle';
   if (item.event === 'normal' || item.event === 'fog') return 'ok';
   return ['fire','both'].includes(item.event) ? 'danger' : 'warning';
 }
@@ -39,13 +48,13 @@ function views(openDetail) {
   panel.className = 'visionMain';
   panel.innerHTML = `
     <div class="visionHeader">
-      <h2>${mark}视觉大模型</h2>
+      <h2>${mark}视觉研判</h2>
       <span class="visionModel"></span>
       <span class="visionStatus" role="status"></span>
     </div>
     <button type="button" class="visionResult">
       <span class="visionPicture">
-        ${icon('capture')}<img alt="本次送检的机载原图" hidden>
+        ${icon('capture')}<img alt="本次送检的原图" hidden>
         <span class="visionSource"></span>
       </span>
       <span class="visionCopy">
@@ -58,7 +67,7 @@ function views(openDetail) {
   const compact = document.createElement('button');
   compact.type = 'button';
   compact.className = 'visionCompact';
-  compact.innerHTML = `<span>${mark}视觉大模型<span class="visionStatus"></span></span>
+  compact.innerHTML = `<span>${mark}视觉研判<span class="visionStatus"></span></span>
     <span><strong></strong><span class="visionTime"></span></span>`;
   document.querySelector('#pilot .scenePane').before(compact);
   const overlay = document.createElement('button');
@@ -99,24 +108,25 @@ function views(openDetail) {
     }
     mainButton.disabled = !item;
     mainButton.dataset.tone = tone(item);
-    mainButton.title = item ? '查看 '+source(item)+' 的送检画面与模型回答' : state.detail;
+    mainButton.title = item ? '查看 '+source(item)+' 的送检画面与处理详情' : state.detail;
     set(frameNumber,item ? source(item) : '');
     set(summary,item ? title(item) : state.headline);
-    set(evidence,item ? item.error || item.evidence || '模型未返回视觉依据' : state.detail);
-    set(latency,item && Number.isFinite(item.ms) ? unit(item.ms,'ms') : '');
+    set(evidence,item ? item.error || item.evidence || '未提供说明' : state.detail);
+    set(latency,elapsed(item));
     if (item) {
       const when = Number.isFinite(item.timestamp) ? time(item.timestamp) : '';
-      const tag = manual(item) ? '手动送检' : state.historical ? '上次研判' : '最新研判';
+      const tag = routes[item.route] || (manual(item) ? '手动送检' : state.historical ? '上次研判' : '最新研判');
       set(footer,[tag,when,'查看详情 ↗'].filter(Boolean).join('   ·   '));
     } else set(footer,'');
   }
   function pilot(item,state) {
     selectedRecord = item;
     showStatus(compact,state);
-    const caption = item ? [manual(item) ? '手动' : '',title(item),'#'+item.frame_id].filter(Boolean).join(' · ') : state.headline;
-    const elapsed = item && Number.isFinite(item.ms) ? unit(item.ms,'ms') : '';
+    const origin = manual(item) ? '手动' : item?.route==='candidate' ? 'Qwen 复核' : item?.route==='filtered' ? 'YOLO' : '';
+    const caption = item ? [origin,title(item),'#'+item.frame_id].filter(Boolean).join(' · ') : state.headline;
+    const duration = elapsed(item);
     set(compactTitle,caption);
-    set(compactTiming,elapsed);
+    set(compactTiming,duration);
     const ongoing = state.phase === 'busy' || state.phase === 'error';
     const detail = item ? item.error || item.evidence || title(item) : state.detail;
     compact.disabled = !item;
@@ -127,7 +137,7 @@ function views(openDetail) {
     overlay.title = ongoing ? state.detail : detail;
     const prefix = state.phase === 'replay' ? 'AI 回放' : 'AI';
     set(overlayText,ongoing || !item || state.offline ? 'AI · '+state.label :
-      [prefix,caption,elapsed].filter(Boolean).join(' · '));
+      [prefix,caption,duration].filter(Boolean).join(' · '));
   }
   return {overview,pilot};
 }
@@ -157,7 +167,7 @@ export function visionPanel(openDetail) {
     if (status.replay) {
       return state('replay','录像回放','等待录制结果','这里只显示录制时保存的研判和原图。');
     }
-    if (!status.compute) return state('offline','算力端离线','等待 2 号机连接','接通算力端后，可查看机载画面送检和研判结果。',{offline:true});
+    if (!status.compute) return state('offline','算力端离线','等待 2 号机连接','接通算力端后，可查看送检画面和研判结果。',{offline:true});
     if (simulation || model?.enabled===false || model?.mode==='SIMULATION') {
       return state('offline','仅集群仿真','图像分析已暂停','在算力集群切换至真实推理或影子调度。',{offline:true});
     }
@@ -170,16 +180,16 @@ export function visionPanel(openDetail) {
     if (job) {
       const location = id ? '' : drone(job.id)+' · ';
       const ref = job.frame_id ? source(job) : drone(job.id);
-      const step = phases[job.stage];
+      const step = job.stage==='inferencing' && job.route==='candidate' ? 'Qwen 复核中' : phases[job.stage];
       return state('busy',location+step,(manual(job) ? '手动送检 · ' : '')+step,
         ref+' · '+(job.reason || step)+(job.stage==='queued' && model?.queued ? '，队列 '+model.queued+' 项' : ''));
     }
     if (!status.flight || fresh && !(id ? fresh(id) : channels.some(i => fresh(i))) || model?.streams === 0) {
-      return state('offline',status.flight?'等待图传':'飞行端离线','等待机载视频','收到无人机视频后，2 号机将抽取关键帧并分析。',{offline:true});
+      return state('offline',status.flight?'等待图传':'飞行端离线','等待视频','收到视频后，2 号机将抽取关键帧并分析。',{offline:true});
     }
     if (!model || model.service === 'probing') return state('idle','连接模型中','正在确认推理服务','正在等待 2 号机返回模型状态。');
-    if (!id && model.inflight > 0) return state('busy','推理中','分析机载画面','2 号机正在处理 '+model.inflight+' 个请求。');
-    return state('ready',item ? '模型在线' : '等待采样','等待首张送检图','定时分析机载关键帧，也可点击「AI 分析」立即送检。');
+    if (!id && model.inflight > 0) return state('busy','推理中','分析画面','2 号机正在处理 '+model.inflight+' 个请求。');
+    return state('ready',item ? '模型在线' : '等待采样','等待首张送检图','定时分析关键帧，也可点击「AI 分析」立即送检。');
   }
   function render() {
     const now = performance.now();

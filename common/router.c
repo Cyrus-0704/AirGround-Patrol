@@ -13,13 +13,16 @@ typedef struct {
     int64_t seq, last, clock_offset;
 } Owner;
 static const char *names[] = {"", "local", "remote"};
-static Owner owners[3];
+static Owner owners[FLEET_SIZE];
+static bool locked[FLEET_SIZE];
 static int next_lease;
 static bool flight_page;
-static int64_t last_telemetry, last_status;
+static int64_t last_telemetry, last_status, pilot_until;
+static int pilot_id, fire_epoch, assigned_epoch;
+static char active_run[80];
 static Json *world, *last_cluster, *last_model, *benchmark;
-static int last_frame[3];
-static char runs[3][80];
+static int last_frame[FLEET_SIZE];
+static char runs[FLEET_SIZE][80];
 
 static void display(Json *j) {
     if (!j) return;
@@ -38,7 +41,7 @@ static void status(void) {
     json_object_object_add(j, "compute", json_object_new_boolean(connected(AI_CTRL) && connected(AI_VIDEO)));
     json_object_object_add(j, "replay", json_object_new_boolean(replay));
     json_object_object_add(j, "local_input", json_object_new_boolean(true));
-    for (int i=0; i<3; ++i) {
+    for (int i=0; i<FLEET_SIZE; ++i) {
         json_object_array_add(ids, json_object_new_string(names[owners[i].side]));
         json_object_array_add(leases, json_object_new_int(owners[i].lease));
     }
@@ -58,7 +61,7 @@ static void notify_side(enum Side side, const char *message) {
     json_object_put(j);
 }
 static void force_keyframe(void) {
-    Json *j = json_tokener_parse("{\"type\":\"CONTROL\",\"cmd\":\"KEYFRAME\",\"id\":1}");
+    Json *j = json_tokener_parse("{\"type\":\"CONTROL\",\"cmd\":\"KEYFRAME\",\"id\":1,\"all\":true}");
     to_plane(j);
     json_object_put(j);
 }
@@ -73,16 +76,33 @@ static void release(int i) {
     json_object_put(j);
 }
 static void release_side(enum Side side) {
-    for (int i=0;i<3;i++) if (!side || owners[i].side == side) release(i);
+    for (int i=0;i<FLEET_SIZE;i++) if (!side || owners[i].side == side) release(i);
 }
 static void control(Json *j, enum Side side) {
     int id = number(j,"id");
     const char *cmd = strfield(j,"cmd");
-    if (id<1 || id>3 || replay) return;
+    if (id<1 || id>FLEET_SIZE || replay) return;
     if (!flight_page) { notify_side(side,"飞行场景未连接"); return; }
     Owner *o = &owners[id-1];
     setstr(j,"owner",names[side]);
+    if (!strcmp(cmd,"WATCH")) {
+        if (role==GATEWAY && side==REMOTE) to_plane(j);
+        return;
+    }
+    if (!strcmp(cmd,"PILOT_VIEW")) {
+        if (role!=GATEWAY || side!=REMOTE) return;
+        const char *q=strfield(j,"quality");
+        if (strcmp(q,"off") && strcmp(q,"current") &&
+            strcmp(q,"360-10") && strcmp(q,"360-20") && strcmp(q,"360-64") &&
+            strcmp(q,"720-15") && strcmp(q,"720-30") && strcmp(q,"720-64")) return;
+        pilot_id=!strcmp(q,"off") ? 0 : id;
+        pilot_until=mono_ms()+5000;
+        to_plane(j);
+        if (!pilot_id) force_keyframe();
+        return;
+    }
     if (!strcmp(cmd,"TAKE_CONTROL")) {
+        if (locked[id-1]) { notify_side(side,"设备正在换电或迫降，暂不能接管"); return; }
         if (o->side && o->side != side) { notify_side(side,"该机已由另一端接管"); return; }
         if (o->side == side) { status(); return; }
         release_side(side);
@@ -104,11 +124,6 @@ static void control(Json *j, enum Side side) {
             && number(j,"speed")>=0 && number(j,"speed")<=18
             && number(j,"direction")>=0 && number(j,"direction")<360) to_plane(j);
         else notify_side(side,"天气或风场超出范围");
-        return;
-    }
-    if (!strcmp(cmd,"SET_MISSION")) {
-        const char *mission=strfield(j,"mission");
-        if (!strcmp(mission,"power") || !strcmp(mission,"slide") || !strcmp(mission,"forest")) to_plane(j);
         return;
     }
     if (!strcmp(cmd,"TOGGLE_TOWER") || !strcmp(cmd,"TOGGLE_SLIDE") ||
@@ -168,6 +183,61 @@ void replay_reset(void) {
     json_object_put(reset);
     status();
 }
+// The flight simulator can override a pilot on low battery. Drop the lease
+// at the gateway too, or a continuing local heartbeat would keep it forever.
+static void check_power(Json *j) {
+    const char *groups[]={"uavs","rovers"};
+    bool changed=false;
+    for (size_t k=0;k<2;k++) {
+        Json *list=json_object_object_get(j,groups[k]);
+        if (!json_object_is_type(list,json_type_array)) continue;
+        for (size_t i=0;i<json_object_array_length(list);i++) {
+            Json *state=json_object_array_get_idx(list,i);
+            int id=number(state,"id");
+            if (id<1 || id>FLEET_SIZE) continue;
+            const char *m=strfield(state,"mode");
+            locked[id-1]=!strcmp(m,"DIVERT") || !strcmp(m,"SWAP") || !strcmp(m,"EMERGENCY");
+            if (locked[id-1] && owners[id-1].side) {
+                release(id-1);
+                changed=true;
+            }
+        }
+    }
+    if (changed) status();
+}
+
+// Dispatch once per ignition, using a current observation on the same image as
+// both fire decisions. Manual bypass, smoke-only, stale and replay traffic cannot fly.
+static bool has_flame(const char *label) {
+    return !strcmp(label,"fire") || !strcmp(label,"both");
+}
+static void dispatch_fire(Json *j) {
+    if (replay || !flight_page || !connected(FLIGHT_CTRL) || !*active_run ||
+        !fire_epoch || assigned_epoch==fire_epoch || number(j,"fire_epoch")!=fire_epoch ||
+        strcmp(active_run,strfield(j,"run_id")) || strcmp(strfield(j,"mission"),"forest") ||
+        strcmp(strfield(j,"route"),"candidate") || !has_flame(strfield(j,"screen_class")) ||
+        !has_flame(strfield(j,"event")) || *strfield(j,"error") || number(j,"manual") ||
+        (last_cluster && !strcmp(strfield(last_cluster,"mode"),"SIMULATION"))) return;
+    Json *point=json_object_object_get(j,"contact");
+    if (!json_object_is_type(point,json_type_array) || json_object_array_length(point)!=2) return;
+    for(int i=0;i<2;i++) {
+        Json *value=json_object_array_get_idx(point,i);
+        if ((!json_object_is_type(value,json_type_int) && !json_object_is_type(value,json_type_double)) ||
+            !(fabs(json_object_get_double(value))<=3000)) return;
+    }
+    Json *cmd=json_object_new_object();
+    setstr(cmd,"type","CONTROL");
+    setstr(cmd,"cmd","FIRE_RESPONSE");
+    setstr(cmd,"run_id",active_run);
+    setstr(cmd,"task_id",strfield(j,"task_id"));
+    setnum(cmd,"fire_epoch",fire_epoch);
+    json_object_object_add(cmd,"target",json_object_get(point));
+    to_plane(cmd);
+    json_object_put(cmd);
+    assigned_epoch=fire_epoch;
+    json_object_object_add(j,"dispatch",json_object_new_boolean(true));
+}
+
 static void relay(int source, Json *j) {
     if (source == UI && is(j,"PING")) {
         setstr(j,"type","PONG");
@@ -181,6 +251,7 @@ static void relay(int source, Json *j) {
     }
     if (source == FLIGHT_CTRL && role == FLIGHT && is(j,"FLIGHT_PING")) {
         setstr(j,"type","FLIGHT_PONG");
+        setnum(j,"flight_ms",wall_ms());
         send_json(FLIGHT_CTRL,j);
         return;
     }
@@ -191,6 +262,7 @@ static void relay(int source, Json *j) {
     if (role == FLIGHT) {
         if (source == FLIGHT_CTRL) { display(j); return; }
         if (source != UI) return;
+        if (is(j,"TELEMETRY") && !connected(FLIGHT_CTRL)) check_power(j);
         if (is(j,"WORLD")) remember(&world,j);
         if (is(j,"CONTROL") && !connected(FLIGHT_CTRL)) control(j,LOCAL);
         else if (is(j,"WORLD") || is(j,"TELEMETRY") || is(j,"CONTROL")) send_json(FLIGHT_CTRL,j);
@@ -207,6 +279,14 @@ static void relay(int source, Json *j) {
     }
     if (source == FLIGHT_CTRL) {
         if (is(j,"TELEMETRY")) {
+            if (!replay) {
+                check_power(j);
+                if (strcmp(active_run,strfield(j,"run_id"))) {
+                    snprintf(active_run,sizeof(active_run),"%s",strfield(j,"run_id"));
+                    assigned_epoch=0;
+                }
+                fire_epoch=number(json_object_object_get(j,"scene"),"fire_epoch");
+            }
             last_telemetry = mono_ms();
             if (!flight_page) { flight_page = true; status(); }
         } else if (is(j,"WORLD")) remember(&world,j);
@@ -216,6 +296,7 @@ static void relay(int source, Json *j) {
             status();
         } else return;
     } else if (source == AI_CTRL) {
+        if (is(j,"AI")) dispatch_fire(j);
         if (is(j,"CLUSTER")) remember(&last_cluster,j);
         if (is(j,"MODEL")) remember(&last_model,j);
         if (is(j,"BENCH_AI")) remember(&benchmark,j);
@@ -229,6 +310,7 @@ void network_change(int i, bool alive) {
 #ifdef WITH_WEB
     if (role == COMPUTE) return;
     if (i == FLIGHT_CTRL) {
+        memset(locked,0,sizeof locked);
         release_side(NONE);
         if (role == FLIGHT && alive && world) send_json(i,world);
         if (role == GATEWAY) flight_page = false;
@@ -249,7 +331,7 @@ static void frame(int source, unsigned char *data, size_t n) {
     int id = number(h,"uav_id");
     size_t size = n-4-len;
     const unsigned char *payload = data + 4 + len;
-    if (!h || id<1 || id>3 || number(h,"frame_id") <= 0 || !*strfield(h,"run_id")
+    if (!h || id<1 || id>FLEET_SIZE || number(h,"frame_id") <= 0 || !*strfield(h,"run_id")
         || wide(h,"payload_len") != (int64_t)size || number(h,"width")>1920 || number(h,"height")>1080) {
         json_object_put(h);
         return;
@@ -269,10 +351,11 @@ static void frame(int source, unsigned char *data, size_t n) {
             last_frame[i] = seq;
             snprintf(runs[i],sizeof(runs[i]),"%s",run);
             record_event(source,data,n);
-            web_send(true,data,n);
-            send_packet(AI_VIDEO,data,n);
+            if (!pilot_id || pilot_until<=mono_ms() || pilot_id==id) web_send(true,data,n);
+            // The compute node decodes independent IDRs only.
+            if (number(h,"keyframe")) send_packet(AI_VIDEO,data,n);
         } else if (last_frame[i]) {
-            // One request refreshes all three feeds. Coalesce gaps from the same burst.
+            // One request refreshes all feeds. Coalesce gaps from the same burst.
             static int64_t next_refresh;
             last_frame[i] = 0;
             int64_t now = mono_ms();
@@ -308,7 +391,16 @@ void dispatch(int source, void *data, size_t n) {
                 json_object_put(off);
                 release_side(NONE);
             }
-        } else if (!up) release_side(REMOTE);
+        } else if (!up) {
+            release_side(REMOTE);
+            if (pilot_id && !replay) {
+                Json *off=json_tokener_parse("{\"type\":\"CONTROL\",\"cmd\":\"PILOT_VIEW\",\"quality\":\"off\"}");
+                setnum(off,"id",pilot_id);
+                to_plane(off);
+                json_object_put(off);
+            }
+            pilot_id=0;
+        }
         if (role == GATEWAY || !connected(FLIGHT_CTRL)) status();
         if (role == GATEWAY && up) {
             display(world);
@@ -342,7 +434,7 @@ void tick(void) {
         release_side(NONE);
         changed = true;
     }
-    for (int i=0;i<3;i++) {
+    for (int i=0;i<FLEET_SIZE;i++) {
         // The simulator brakes after 500 ms. Keep the lease through a short Wi-Fi stall.
         if (owners[i].side && now-owners[i].last >= 1800) {
             release(i);

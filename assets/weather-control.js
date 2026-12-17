@@ -4,7 +4,7 @@ const paths={
   clear:'<circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2m0-15.6-2.2 2.2M6.4 17.6l-2.2 2.2"/>',
   cloudy:'<path d="M6 18a4.5 4.5 0 0 1 .1-9A6.5 6.5 0 0 1 18.8 10 4 4 0 1 1 19 18Z"/>',
   fog:'<path d="M3 6h11m3 0h4M1 10h22M3 14h7m3 0h8M6 18h12"/>',
-  rain:'<path d="M5 14a4 4 0 0 1 1-8 6.4 6.4 0 0 1 12.1 2A3.4 3.4 0 1 1 19 15M9 13l-2 5m7-5-3 8m6-4-1 3"/>',
+  rain:'<path d="M5 14a4 4 0 0 1 1-8 6.4 6.4 0 0 1 12.1 2A3.4 3.4 0 1 1 19 15M13 10l-4 6h5l-4 6M6 17l-1 3m14-3-1 3"/>',
   gust:'<path d="M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M3 16h10a3 3 0 1 1-3 3"/>'
 }
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'+paths[k]+'</svg>'
@@ -21,7 +21,8 @@ export function weatherControl(control) {
   card.innerHTML='<h3>模拟天气</h3><div class="sky-options">'+Object.entries(forecasts)
     .map(([id,f])=>'<button type="button" data-sky="'+id+'">'+icon(id)+f.label+'</button>').join('')+
     '</div><label>基础风速 <output></output><input name="speed" type="range" min="0" max="18" step="1"></label>'+
-    '<label>风向 · 来向 <output></output><input name="direction" type="range" min="0" max="359" step="1"></label>'+
+    '<label>平均来向 <output></output><input name="direction" type="range" min="0" max="359" step="1"></label>'+
+    '<small>局地风随位置和高度变化，阵风可短时反向。↑ 表示上升气流，↓ 表示下沉气流。</small>'+
     '<footer><button type="button">取消</button><button type="submit">应用到全场</button></footer>'
   document.body.append(card)
   const {speed,direction}=card.elements
