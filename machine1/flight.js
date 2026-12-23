@@ -1,4 +1,8 @@
-import * as T from '/assets/three.module.js'
+import {colors} from '/assets/fleet.js'
+const query=new URLSearchParams(location.search)
+const useUE=query.get('renderer')!=='three' && query.get('ue')!=='1'
+const T=useUE?null:await import('/assets/three.module.js')
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 import {pilot,middleRecenter} from '/assets/control.js'
 import {controller,readSticks} from '/assets/gamepad.js'
 import {weatherState} from '/assets/weather.js'
@@ -9,15 +13,15 @@ import {Drone, rad} from './drone.js'
 import {airTraffic} from './traffic.js'
 import {Rover} from './rover.js'
 import {corridor} from '/assets/corridor.js'
-import {corridorMesh,rescueBoundary} from '/assets/airspace.js'
+const {corridorMesh,rescueBoundary}=useUE?{}:await import('/assets/airspace.js')
 import {routeHint,routeLayers} from '/assets/route-layers.js'
-import {createHelicopter} from './helicopter.js'
+const {createHelicopter}=useUE?{}:await import('./helicopter.js')
 import {dispatcher,swapPlanner} from './patrol.js'
 import {createSensors} from './sensors.js'
 import {CameraStream} from './encoder.js'
 import {profiles,qualityOptions} from '/assets/video-quality.js'
 import {instruments,viewHeading,moveOrbit} from './instruments.js'
-import {buildScene, colors, fireSite, smokeSite} from './forest.js'
+const {buildScene,fireSite,smokeSite}=useUE?{}:await import('./forest.js')
 
 const el = id => document.getElementById(id)
 const showInstruments = instruments(el('compass'),el('attitude'))
@@ -65,7 +69,7 @@ const send = msg => {
 }
 const controls = pilot(send, () => selected, 'local',()=>!rescueView,undefined,()=>selectedDrone().state)
 const skyControl = weatherControl(controls)
-let weather=weatherState('rain')
+let weather=weatherState(useUE?'clear':'rain')
 let watched=0
 const selectedDrone = () => drones[selected - 1]
 const taskLabel={forest:'森林',power:'电网',slide:'灾后',wildlife:'动物',rescue:'搜救'}
@@ -125,10 +129,10 @@ el('prevPage').onclick=e=>{pageOf(sheet-1);e.currentTarget.blur()}
 el('nextPage').onclick=e=>{pageOf(sheet+1);e.currentTarget.blur()}
 el('locateCurrent').onclick=e=>{revealCurrent();e.currentTarget.blur()}
 const wideFov=2*Math.atan(Math.tan(85*rad/2)*9/16)/rad
-const cameras=streams.map(()=>new T.PerspectiveCamera(wideFov,16/9,.15,5500))
+const cameras=useUE?[]:streams.map(()=>new T.PerspectiveCamera(wideFov,16/9,.15,5500))
 for(const camera of cameras) camera.userData.stream=true
-const mainCamera=new T.PerspectiveCamera(57,1,.15,5500)
-const pin=el('waypointPin'), projected=new T.Vector3()
+const mainCamera=useUE?null:new T.PerspectiveCamera(57,1,.15,5500)
+const pin=el('waypointPin'), projected=useUE?null:new T.Vector3()
 const canvas=el('scene')
 const overlays=[...document.querySelectorAll('.videoTitle,.wind,.perspective,.airspaceBar,#compass,[data-keyboard],#rescueView,.hud')]
 let viewWidth=0,viewHeight=0,overlayBoxes=[]
@@ -146,7 +150,7 @@ for(const node of [canvas,...overlays])observeHud.observe(node)
 // when the label has to fall below the top instruments or above the bottom bar.
 function placePin(u,v) {
   const x=u*viewWidth,y=v*viewHeight
-  const labelX=T.MathUtils.clamp(x,72,viewWidth-72)
+  const labelX=clamp(x,72,viewWidth-72)
   let top=16,bottom=viewHeight-16,covered=false
   for(const box of overlayBoxes) {
     if(x>=box.left-11 && x<=box.right+11 && y>=box.top-11 && y<=box.bottom+11)covered=true
@@ -184,8 +188,15 @@ await new Promise(resolve=>{
   requestAnimationFrame(()=>setTimeout(resolve,0))
   setTimeout(resolve,75) // RAF is suspended when the operator opens the console in a background tab.
 })
-let renderer
-try {
+let renderer,ue
+if(useUE){
+  document.title='林巡 · UE5 飞行模拟台'
+  canvas.style.objectFit='cover'
+  el('resolution').parentElement.title='UE5 按实测渲染速度轮询各机位，优先传输驾驶与观看通道'
+  document.querySelector('.brand span').textContent='UE5 飞行模拟台'
+  const {connectUE}=await import('./ue-renderer.js')
+  ue=await connectUE(canvas,el('loading'))
+}else try {
   renderer = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -194,13 +205,13 @@ try {
   el('loading').textContent='需要 WebGL 2。请开启浏览器图形加速后刷新。'
   throw err
 }
-const {scene,birds,particles,update,buildings,wildlife,ready,visibleFrom,reflect}=buildScene()
-const observe=createSensors({wildlife,particles,buildings})
+const {scene,birds,particles,update,buildings,wildlife,ready,visibleFrom,reflect}=useUE?{}:buildScene()
+const observe=useUE?undefined:createSensors({wildlife,particles,buildings})
 const traffic=airTraffic(drones)
 const allocate=dispatcher(drones)
 const scheduleSwap=swapPlanner(drones)
-const helicopter=createHelicopter(scene)
-const fire=particles.incident
+const helicopter=useUE?{state:{phase:'standby',label:'待命',water:0}}:createHelicopter(scene)
+const fire=useUE?{active:false}:particles.incident
 const rescueButton=el('rescueView')
 rescueButton.onclick=()=>{
   if(!rescueView) {
@@ -212,7 +223,7 @@ rescueButton.onclick=()=>{
   refresh()
 }
 // A separate scene uses the main camera depth buffer. No guide reaches the video encoder.
-const guideScene=new T.Scene()
+const guideScene=useUE?null:new T.Scene()
 const guides=new Map()
 const lanes=new Map()
 const guideColors=['#37dbae','#ffb555','#6eb9ff',...colors.slice(3)]
@@ -280,6 +291,7 @@ qualityOptions(qualitySelect)
 const profile=()=>profiles[qualitySelect.selectedIndex]
 let remote=null,lastFrame=performance.now(),fpsStart=lastFrame,frames=0
 function resize() {
+  if(useUE)return
   const {clientWidth:w,clientHeight:h}=canvas
   if (!w || !h) return
   const ratio=Math.min(devicePixelRatio || 1, 1.3, (remote?1080:1720)/w)
@@ -460,6 +472,10 @@ function onCommand(msg) {
   }
   if (msg.type==='NOTICE') return notice(msg.message)
   if (msg.type!=='CONTROL') return
+  if(useUE&&['FIRE_RESPONSE','TOGGLE_TOWER','TOGGLE_SLIDE','SPAWN_FIRE','SPAWN_SMOKE','CLEAR_EVENT'].includes(msg.cmd)){
+    notice('UE5 场景暂未接入该事件')
+    return
+  }
   if(msg.cmd==='FIRE_RESPONSE') {
     if(msg.run_id===runId && fire.active && msg.fire_epoch===fire.epoch && helicopter.dispatch(msg))
       notice('YOLO 和 Qwen 同帧确认明火，已派出消防直升机')
@@ -570,14 +586,14 @@ canvas.onpointermove=e=>{
   const lens=activeOrbit()
   if(!lens || !canvas.hasPointerCapture(e.pointerId))return
   lens.angle-=e.movementX*.006
-  lens.elevation=T.MathUtils.clamp(lens.elevation+e.movementY*.006,-.17,1.5)
+  lens.elevation=clamp(lens.elevation+e.movementY*.006,-.17,1.5)
 }
 canvas.onwheel=e=>{
   const lens=activeOrbit()
   if(!lens)return
   e.preventDefault()
   const minimum=rescueView?14:selectedDrone().state.ground?2.6:6
-  lens.radius=T.MathUtils.clamp(lens.radius*Math.exp(e.deltaY*.001),minimum,rescueView?105:620)
+  lens.radius=clamp(lens.radius*Math.exp(e.deltaY*.001),minimum,rescueView?105:620)
 }
 window.addEventListener('pagehide',()=>{
   retired=true
@@ -638,7 +654,7 @@ function render(now) {
   if(remote && now>=remote.expiry)pilotView(0)
   // In high-rate mode avoid painting a redundant preview just before the
   // cameras are due. RAF and worker wake-ups share the same capture deadline.
-  if ((remote && now-lastFrame<67 || !remote && profile().fps>=60) &&
+  if (!useUE && (remote && now-lastFrame<67 || !remote && profile().fps>=60) &&
       !streams.some(s=>s.ready && (s.capture || now+2>=s.due))) return
   const dt=Math.max(0,Math.min((now-lastFrame)/1000,.1))
   lastFrame=now
@@ -653,6 +669,12 @@ function render(now) {
     moveOrbit(orbit,selectedDrone().pad,dt)
   scheduleSwap(now*.001)
   allocate(now*.001)
+  if(useUE){
+    const id=selected,mode=view
+    ue.draw({now,drones,selected,view,orbit,preset:weather.preset,streams,active:mainStream,scope,
+      current:()=>!retired&&id===selected&&mode===view})
+    if(now>=nextInstruments){refreshInstruments(selectedDrone().state);nextInstruments=now+40}
+  }else{
   update(drones, now*.001, weather)
   mirrorFleet(now)
   const burning=fire.active
@@ -707,12 +729,15 @@ function render(now) {
     if(!rescueView)locateWaypoint(selectedDrone())
     bird.visible=true
   }
+  }
   frames++
   if(now-fpsStart>=1000) {
-    frameRate=Math.round(1000*frames/(now-fpsStart))
+    frameRate=Math.round(1000*(useUE?ue.frames():frames)/(now-fpsStart))
     el('fps').textContent=frameRate+' FPS'
     streams.forEach((s,i)=>{
-      feeds[i].querySelector('small').textContent=Math.round(1000*s.sent/(now-fpsStart))+' FPS'
+      const rate=Math.round(1000*s.sent/(now-fpsStart))
+      const age=Math.floor((now-(s.lastSent??0))/1000)
+      feeds[i].querySelector('small').textContent=useUE&&!rate?(s.lastSent?age+' 秒前':'等待帧'):rate+' FPS'
       s.sent=0
     })
     frames=0
@@ -724,7 +749,7 @@ function render(now) {
   if (socket?.readyState !== WebSocket.OPEN) return
   send({type:'TELEMETRY',run_id:runId,uavs:drones.slice(0,UAV_COUNT).map(d=>d.state),rovers:drones.slice(UAV_COUNT).map(d=>d.state),fps:frameRate,video_quality:qualitySelect.value,
     mission:world.mission,weather,helicopter:helicopter.state,observer:!document.hidden,
-    scene:{smoke:particles.smoke.visible,fire:particles.fire.visible,fire_epoch:fire.active?fire.epoch:0,
+    scene:useUE?{smoke:false,fire:false,fire_epoch:0,tower:false,tower_angle:0,slide:false}:{smoke:particles.smoke.visible,fire:particles.fire.visible,fire_epoch:fire.active?fire.epoch:0,
       tower:buildings.tilted,tower_angle:buildings.tower.angle,slide:buildings.debris.visible}})
 }
 for (const d of drones) d.control({cmd:'AUTO_PATROL'})
@@ -732,11 +757,11 @@ select(1)
 connect()
 videos()
 resize()
-ready.catch(err=>notice('场景模型加载失败 · '+err.message))
+ready?.catch(err=>notice('场景模型加载失败 · '+err.message))
 function animate() {
   requestAnimationFrame(animate)
   render(performance.now())
-  if(!el('loading').hidden && frames) el('loading').hidden=true
+  if(!useUE && !el('loading').hidden && frames) el('loading').hidden=true
 }
 animate()
 const cadence=new Worker('/machine1/cadence.js')
@@ -747,7 +772,7 @@ cadence.onmessage=()=>{
 }
 
 // Side-by-side test captures use the same world, camera optics and particle materials as flight.
-window.collectSamples=(suite='forest',alternate=false)=>{
+if(!useUE)window.collectSamples=(suite='forest',alternate=false)=>{
   const cam=cameras[0].clone()
   lens(cam,wideFov)
   const {smoke,fire,mist}=particles

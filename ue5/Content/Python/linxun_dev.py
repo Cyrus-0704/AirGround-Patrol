@@ -30,24 +30,30 @@ def update(state,dt):
     if not state['flight']:
         if not w.get_path_name().endswith('_LinxunValley.LinxunValley'):raise RuntimeError('Unexpected play world')
         if not u.GameplayStatics.get_player_controller(w,0):return
+        if state.get('web'):
+            import importlib,linxun_web
+            importlib.reload(linxun_web)
+            state['flight']=state['flight_class'](w,True)
+            state['flight'].web=linxun_web.WebRenderer(state['flight'])
+            return
         os.environ['LINXUN_DEV_HOT']='1'
         try:state['flight']=state['flight_class'](w,False)
         finally:os.environ.pop('LINXUN_DEV_HOT',None)
-    state['flight'].step(dt)
+    getattr(state['flight'],'web',state['flight']).step(dt)
 def run(state,msg):
     op=msg['op'];args=msg.get('args',{})
     l=levels()
     if op=='status':
         f=state['flight']
         pc=u.GameplayStatics.get_player_controller(world(),0) if l.is_in_play_in_editor() else None
-        return dict(size=list(pc.get_viewport_size()) if pc else None,error=state.get('error'),managed=bool(state.get('owned')),map=world().get_path_name(),actors=len(actors()),pie=l.is_in_play_in_editor(),
+        return dict(webFrames=f.web.frames if hasattr(f,'web') else None,size=list(pc.get_viewport_size()) if pc else None,error=state.get('error'),managed=bool(state.get('owned')),map=world().get_path_name(),actors=len(actors()),pie=l.is_in_play_in_editor(),
                     flight=f.feed.packet[1].get('dev') if f and f.feed.packet else None,
                     viewport=str(l.get_active_viewport_config_key()),dirty=[x.get_name() for x in u.EditorLoadingAndSavingUtils.get_dirty_map_packages()])
     if op=='list':return [a.get_actor_label() for a in actors() if args.get('filter','').lower() in a.get_actor_label().lower()]
     if op=='get':return info(one(args['label']))
     if op=='reload-flight':
         f=state['flight']
-        if not f or not f.feed.packet:raise RuntimeError('Start dev play first')
+        if not f or hasattr(f,'web') or not f.feed.packet:raise RuntimeError('Start dev play first')
         old=f.feed.packet[1]['dev']['revision']
         attempt=f.feed.packet[1]['dev'].get('attempt',0)
         (state['box']/'reload.flag').write_text(str(time.time_ns()))
@@ -62,9 +68,10 @@ def run(state,msg):
         if state['flight']:state['flight'].feed.close();state['flight']=None
         if l.is_in_play_in_editor():l.editor_request_end_play()
         return lambda: 'stopped' if not l.is_in_play_in_editor() else None
-    if op=='play':
+    if op in ('web','play'):
         if not l.is_in_play_in_editor():
             if not world().get_path_name().startswith('/Game/Maps/LinxunValley.'):raise ValueError('Open LinxunValley first')
+            state['web']=op=='web'
             state['error']=None
             settings=l.get_play_settings()
             settings.set_editor_properties(dict(new_window_width=1920,new_window_height=1080,center_new_window=True,play_number_of_clients=1))
@@ -72,8 +79,10 @@ def run(state,msg):
             state['owned']=state['play']=True
             state['start']=time.monotonic()
         elif not state.get('play'):raise ValueError('Stop user-started PIE manually first')
+        elif state.get('web')!=(op=='web'):raise ValueError('Stop the previous play session first')
         def ready():
             if state.get('error'):raise RuntimeError(state['error'])
+            if hasattr(state['flight'],'web'):return 'web ready'
             if state['flight'] and state['flight'].feed.packet:return 'playing'
             if not state.get('play') or time.monotonic()-state['start']>20:
                 state['play']=False

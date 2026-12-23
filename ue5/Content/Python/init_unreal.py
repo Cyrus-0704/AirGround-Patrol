@@ -168,7 +168,10 @@ def tick(dt):
             world=next((w for w in u.ObjectIterator(u.World) if w.get_path_name()=='/Game/Maps/LinxunValley.LinxunValley'),None)
             if not world or not u.GameplayStatics.get_player_controller(world,0):return
             current=Flight(world,'-LinxunMirror' in CMD)
-        current.step(dt)
+            if '-LinxunWeb' in CMD:
+                from linxun_web import WebRenderer
+                current.web=WebRenderer(current)
+        getattr(current,'web',current).step(dt)
     except Exception:
         import traceback
         u.log_error(traceback.format_exc())

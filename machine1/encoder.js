@@ -97,10 +97,11 @@ export class CameraStream {
     packet.set(head, 4)
     packet.set(payload, 4 + head.length)
     socket.send(packet)
+    this.lastSent=performance.now()
     ++this.sent
   }
 
-  draw(src, state, now, fps=this.fps) {
+  draw(src, state, now, fps=this.fps, jpeg=null) {
     if (!this.ready) return
     this.due = fps<1 ? now+1000/fps : Math.max(this.due + 1000/fps, now+500/fps)
     const {width, height} = this.canvas
@@ -130,6 +131,10 @@ export class CameraStream {
     if (keyFrame) this.keyframeAt = now
     if (this.fallback) {
       meta.keyframe = keyFrame
+      if(jpeg){
+        this.post(meta,jpeg)
+        return
+      }
       this.busy = true
       const gen = this.generation
       this.canvas.toBlob(async blob => {

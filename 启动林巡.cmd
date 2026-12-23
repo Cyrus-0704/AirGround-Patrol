@@ -15,6 +15,7 @@ choice /c 1234 /n /m "选择 1 至 4 > "
 if errorlevel 4 goto ground
 if errorlevel 3 goto flight
 if errorlevel 2 goto playback
+call "%~dp0ue5\Web.cmd"
 if exist "%viewer%" (
     start "" "%viewer%" flight
     start "" "%viewer%" gateway
@@ -26,6 +27,7 @@ if exist "%viewer%" start "" "%viewer%" gateway
 wsl.exe --cd "%~dp0." --exec bash scripts/run.sh replay
 goto end
 :flight
+call "%~dp0ue5\Web.cmd"
 set "role=flight"
 goto window
 :ground
