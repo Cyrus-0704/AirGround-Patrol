@@ -290,3 +290,4 @@ kbd{justify-self:end;font:600 13px system-ui,sans-serif}
   aside{grid-template-columns:1fr}
   [data-keyboard]{top:92px;font-size:11px;max-width:94%}
 }
+.pixelViewport{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}

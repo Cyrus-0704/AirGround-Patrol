@@ -1,4 +1,4 @@
-/** Run against Web.cmd with the flight tab closed. This submits a test pose. */
+/** Pixel mode checks signalling without disturbing flight. Legacy mode submits a test pose. */
 import assert from 'node:assert/strict'
 import {createSimulation} from './simulation.mjs'
 const url='http://127.0.0.1:18763'
@@ -6,7 +6,26 @@ const headers={Origin:'http://127.0.0.1:8081'}
 const send=(data,origin=headers)=>fetch(url+'/render',{
   method:'POST',headers:origin,body:JSON.stringify(data),signal:AbortSignal.timeout(6000)
 })
-assert.equal((await fetch(url+'/health',{headers})).status,200)
+const health=await fetch(url+'/health',{headers})
+assert.equal(health.status,200)
+if(await health.text()==='PixelStreaming2'){
+  const post=(body,origin=headers)=>fetch(url+'/state',{method:'POST',headers:origin,body:JSON.stringify(body)})
+  assert.equal((await post({},{})).status,403)
+  assert.equal((await post({})).status,400)
+  assert.equal((await send({})).status,404)
+  const ids=await new Promise((resolve,reject)=>{
+    const ws=new WebSocket('ws://127.0.0.1:18765',{headers})
+    const timeout=setTimeout(()=>{ws.close();reject(Error('Signalling timeout'))},5000)
+    ws.onerror=()=>reject(Error('Signalling failed'))
+    ws.onmessage=({data})=>{
+      const m=JSON.parse(data)
+      if(m.type==='config')ws.send(JSON.stringify({type:'listStreamers'}))
+      if(m.type==='streamerList'){clearTimeout(timeout);ws.close();resolve(m.ids)}
+    }
+  })
+  for(const name of ['Flight','Fleet'])assert.ok(ids.includes(name),name+' missing')
+  console.log('PASS Pixel Streaming 2, state validation, Flight and Fleet registered')
+}else{
 assert.equal((await send({},{})).status,403)
 assert.equal((await send({})).status,400)
 const {poses,preset}=createSimulation().step({dt:.03,id:1})
@@ -27,3 +46,4 @@ for(const view of views){
 }
 assert.equal(pos,data.length)
 console.log('PASS UE5 loopback origin, validation and dual-camera JPEG frames')
+}

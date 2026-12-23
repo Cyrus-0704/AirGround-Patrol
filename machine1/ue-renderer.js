@@ -2,6 +2,7 @@ import {height,waterLevel,patrolHeight} from '../assets/terrain.js'
 import {mapTrees} from './ground-path.js'
 import {viewHeading} from './instruments.js'
 import {colors} from '../assets/fleet.js'
+import {receive,tagReader} from './pixel-stream.js'
 
 const url='http://127.0.0.1:18763',rad=Math.PI/180
 const options={credentials:'omit',cache:'no-store'}
@@ -53,8 +54,11 @@ function guides(ctx,camera,drones,scope,selected){
 export async function connectUE(canvas,loading){
   loading.hidden=false
   loading.textContent='正在连接 UE5 渲染器…'
+  let pixel=false
   for(;;){
     try{
+      const health=await fetch(url+'/health',{...options,signal:AbortSignal.timeout(2500)})
+      pixel=(await health.text())==='PixelStreaming2'
       const res=await fetch(url+'/trunks',{...options,signal:AbortSignal.timeout(6000)})
       if(!res.ok)throw Error(res.status)
       const cells=await res.json()
@@ -66,6 +70,7 @@ export async function connectUE(canvas,loading){
     }
   }
   loading.textContent='UE5 正在生成首帧…'
+  if(pixel)return pixelRenderer(canvas,loading)
   const ctx=canvas.getContext('2d',{alpha:false})
   let busy=false,next=0,count=0,turn=0
   return {
@@ -124,6 +129,87 @@ export async function connectUE(canvas,loading){
         for(const image of images)image.close()
         busy=false
       }
+    }
+  }
+}
+
+// The browser owns flight simulation. Pose updates never wait for a rendered image.
+function pixelRenderer(canvas,loading){
+  const main=document.createElement('video'),fleet=document.createElement('video')
+  main.className='pixelViewport'
+  main.setAttribute('aria-hidden','true')
+  canvas.before(main)
+  canvas.width=1920;canvas.height=1080
+  const overlay=canvas.getContext('2d')
+  const crop=document.createElement('canvas'),ctx=crop.getContext('2d',{alpha:false})
+  const readTag=tagReader(),jobs=new Map()
+  let busy=false,next=0,seq=crypto.getRandomValues(new Uint16Array(1))[0],nextAux=0
+  let count=0,lastOverlay=0,turn=0,poseError=false,closing=false,lastFrame=0
+  const status=msg=>{loading.hidden=false;loading.textContent='UE5 · '+msg}
+  const closeMain=receive('Flight',main,()=>{
+    count++
+    if(!poseError)loading.hidden=true
+  },status)
+  function deliver(video){
+    if(video.readyState<2)return
+    const id=readTag(video)
+    const job=jobs.get(id)
+    if(!job)return
+    jobs.delete(id)
+    const {t,gen,state,start}=job,now=performance.now()
+    if(t.generation!==gen||!t.ready||now-start>1500||start<=(t.pixelStamp??0))return
+    t.pixelStamp=start
+    const {width:w,height:h}=t.canvas
+    if(crop.width!==w||crop.height!==h){crop.width=w;crop.height=h}
+    const y=video.videoHeight*16/736
+    ctx.drawImage(video,0,y,video.videoWidth,video.videoHeight-y,0,0,w,h)
+    t.draw(crop,state,now,job.fps)
+  }
+  const closeFleet=receive('Fleet',fleet,deliver,msg=>console.warn('UE5 Fleet',msg))
+  window.addEventListener('pagehide',()=>{closing=true;closeMain();closeFleet();jobs.clear()},{once:true})
+  return {
+    frames(){const n=count;count=0;return n},
+    async draw({now,drones,selected,view,orbit,preset,streams,active,scope}){
+      if(document.hidden&&fleet.currentTime!==lastFrame){lastFrame=fleet.currentTime;deliver(fleet)}
+      if(closing||busy||now<next)return
+      const s=drones[selected-1].state
+      const camera=view==='first'?onboard(s,1920):external(s,view,orbit,1920)
+      if(!document.hidden&&now-lastOverlay>25){
+        lastOverlay=now
+        overlay.clearRect(0,0,1920,1080)
+        if(view!=='first')guides(overlay,camera,drones,scope,selected)
+      }
+      const views=[camera]
+      seq=seq%65535+1
+      if(now>=nextAux){
+        const due=streams.filter(t=>t.ready&&(t.capture||(t.pixelDue??0)<=now))
+        const priority=t=>t.capture?4:t.driving?3:active(t.id)?2:1
+        due.sort((a,b)=>priority(b)-priority(a)||(a.pixelDue??0)-(b.pixelDue??0))
+        const first=due[0]
+        const background=due.find(t=>!active(t.id))
+        const t=first&&!first.capture&&background&&++turn%3===0?background:first
+        if(t){
+          const state={...drones[t.id-1].state},fps=active(t.id)?t.fps:1
+          jobs.set(seq,{t,state,gen:t.generation,start:now,fps})
+          if(jobs.size>90)jobs.delete(jobs.keys().next().value)
+          views.push(onboard(state,t.canvas.width))
+          t.pixelDue=now+1000/fps
+          nextAux=now+37
+        }
+      }
+      const poses=drones.map(({state:p})=>[p.x,p.z,p.y,p.roll,p.pitch,p.yaw-90,p.cameraPitch??-p.gimbal,p.pan,p.mode,p.battery,p.altitude,p.speed])
+      busy=true
+      next=now+14
+      try{
+        const r=await fetch(url+'/state',{...options,method:'POST',signal:AbortSignal.timeout(1000),
+          body:JSON.stringify({selected,views,poses,preset,seq})})
+        if(!r.ok)throw Error('HTTP '+r.status)
+        poseError=false
+      }catch{
+        poseError=true
+        status('姿态连接中断，正在重连')
+        next=performance.now()+500
+      }finally{busy=false}
     }
   }
 }

@@ -1,0 +1,1 @@
+{"name":"linxun-streaming","private":true,"type":"module","scripts":{"start":"node server.mjs"},"dependencies":{"@epicgames-ps/lib-pixelstreamingsignalling-ue5.8":"0.2.1"}}
