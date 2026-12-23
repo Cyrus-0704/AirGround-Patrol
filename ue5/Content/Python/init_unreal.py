@@ -142,14 +142,14 @@ class Flight:
         else:
             dist=5 if rover else 12
             angle=math.radians(yaw)
-            eye=max(z+(2.65 if rover else 5.1),pkt.get('floor',-100)+2)
+            eye=max(z+(2.65 if rover else 4.15),pkt.get('floor',-100)+2)
             loc=V((x-dist*math.cos(angle))*100,(y-dist*math.sin(angle))*100,eye*100)
-            rot=R(0,-math.degrees(math.atan2(eye-z-(.8 if rover else 0),dist))+6,yaw)
+            rot=R(0,-math.degrees(math.atan2(eye-z-(.8 if rover else 0),dist))+8,yaw)
         self.cam.set_actor_location_and_rotation(loc,rot,False,True)
         preset=pkt['preset']
         if preset!=self.last_weather:
             self.last_weather=preset
-            d,lux={'clear':(.0045,5.4),'cloudy':(.011,3.1),'fog':(.075,2.4),'rain':(.035,1.6),'gust':(.008,4.1)}[preset]
+            d,lux={'clear':(.0028,4.6),'cloudy':(.011,3.1),'fog':(.075,2.4),'rain':(.035,1.6),'gust':(.008,4.1)}[preset]
             self.fog.set_fog_density(d)
             self.sun.set_intensity(lux)
         if stamp-getattr(self,'last_hud',0)>.1:
@@ -158,7 +158,7 @@ class Flight:
         if stamp-self.last_log>1.5:
             self.last_log=stamp
             u.log('LINXUN %s %s altitude=%.2f m speed=%.2f m/s battery=%.1f%% weather=%s'%(name(self.id),mode,alt,speed,battery,preset))
-        if '-LinxunCapture' in CMD and self.frames in (90,420,950):
+        if '-LinxunCapture' in CMD and self.frames in (12,90,420,950):
             u.SystemLibrary.execute_console_command(self.world,'HighResShot 1280x720')
 
 def tick(dt):

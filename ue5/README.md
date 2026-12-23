@@ -27,16 +27,19 @@
 
 ## 范围
 
-地形按 10 米格网分成 36 块，包含河道、碧溪湖、村落、九处飞行站、五处车站、输电塔、变电站和松林村冲沟。植被以仓库的树冠图集和交叉面片实现。无人机、探测车和房屋使用 assets/nature 下的 GLB，来源与许可见上级 docs 的素材与软件来源及 assets/nature 中的许可文件。天气改变风场、雾密度和光照。场景没有实现降雨粒子、实时火灾和灭火、人员与动物行为、动态泥石流或完整障碍碰撞。原有 31 路 H.264 视频仍来自网页，UE 镜像不向网关推流。
+地形按 10 米格网分成 36 块，包含河道、碧溪湖、村落、九处飞行站、五处车站、输电塔、变电站和松林村冲沟。近景重点区域使用三维冷杉、松树、幼树、蕨类和草簇，远景保留原树冠图集。地表按坡度和林地覆盖混合材质。新增的岩壁、植物和设施只参与画面渲染，不改变原飞行与车辆避障规则。详见 [场景素材与重建说明](Nature.md)。无人机、探测车和房屋使用 assets/nature 下的 GLB，来源与许可见上级 docs 的素材与软件来源及 assets/nature 中的许可文件。天气改变风场、雾密度和光照。场景没有实现降雨粒子、实时火灾和灭火、人员与动物行为、动态泥石流或完整障碍碰撞。原有 31 路 H.264 视频仍来自网页，UE 镜像不向网关推流。
 
 ## 重建与测试
 
-关卡、材质和网格已随代码提供，正常使用不需要重建。二进制关卡不宜逐行合并，发生冲突时先保留两边副本，合并脚本后在干净副本重建并验证。重建前关闭工程并把 Content/Generated 和 Content/Maps/LinxunValley.umap 移到工程外备份，避免复用旧网格或覆盖手工编辑。下面在仓库根目录运行。
+关卡、材质和网格已随代码提供，正常使用不需要重建。二进制关卡不宜逐行合并，发生冲突时先保留两边副本，合并脚本后在干净副本重建并验证。重建前关闭工程并把 Content/Generated、Content/Maps/LinxunValley.umap 和 Content/Nature 移到工程外备份，避免复用旧网格或覆盖手工编辑。下面在仓库根目录运行。
 
 ```powershell
 node ue5/Scripts/export.mjs
 $UE = 'D:\workspace\ue5\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 & $UE (Resolve-Path ue5/Linxun.uproject).Path -run=pythonscript "-script=$((Resolve-Path ue5/Scripts/build_scene.py).Path)" -nullrhi -unattended -nop4 -nosplash
+python ue5/Scripts/fetch_nature.py
+node ue5/Scripts/nature.mjs
+& $UE (Resolve-Path ue5/Linxun.uproject).Path -run=pythonscript "-script=$((Resolve-Path ue5/Scripts/apply_nature.py).Path)" -nullrhi -unattended -nop4 -nosplash
 node ue5/Scripts/test_dynamics.mjs
 ```
 

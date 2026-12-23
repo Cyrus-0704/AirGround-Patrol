@@ -234,7 +234,8 @@ def main():
     player.set_editor_property('playback_settings',ps)
     assert L.save_current_level()
     log('SUCCESS',level,len(A.get_all_level_actors()),scene['treeCount'],len(seq.get_bindings()))
-try:main()
+try:
+    if __name__ != "linxun_base":main()
 except Exception:
     u.log_error(traceback.format_exc())
     raise
