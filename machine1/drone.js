@@ -599,6 +599,8 @@ export class Drone {
     this.vx+=(sin*f+cos*r-drag*airX)*dt
     this.vz+=(-cos*f+sin*r-drag*airZ)*dt
     this.vy+=verticalAccel*dt
+    // The UE keyboard adapter can brake opposite drift before terrain constraints.
+    if(manual && this.filterManualVelocity)this.filterManualVelocity()
     const fromX=s.x,fromZ=s.z,fromY=s.y
     s.x+=this.vx*dt
     s.z+=this.vz*dt

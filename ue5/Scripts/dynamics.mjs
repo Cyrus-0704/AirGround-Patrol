@@ -1,4 +1,5 @@
 /** Local flight dynamics worker. One JSON input tick -> one complete pose snapshot. */
+import {manualTick} from './controls.mjs'
 import {createInterface} from 'node:readline'
 import {Drone} from '../../machine1/drone.js'
 import {Rover} from '../../machine1/rover.js'
@@ -17,7 +18,7 @@ for(const d of fleet)d.control({cmd:'AUTO_PATROL'})
 let seq=0,manual=0,t=0
 const allowed=['AUTO_PATROL','HOVER','RETURN_HOME','TAKE_CONTROL']
 for await(const line of createInterface({input:process.stdin})){
- const {dt,id,keys=[],cmd,preset='clear'}=JSON.parse(line)
+ const {dt,id,view=0,keys=[],cmd,preset='clear'}=JSON.parse(line)
  if(!ids.includes(id)||!Number.isFinite(dt))continue
  if(manual&&manual!==id){fleet[manual-1].control({cmd:'HOVER'});manual=0}
  const d=fleet[id-1]
@@ -26,7 +27,7 @@ for await(const line of createInterface({input:process.stdin})){
   manual=cmd==='TAKE_CONTROL'?id:0
  }
  const now=performance.now()
- if(manual)d.control({cmd:'MANUAL_MOVE',lease:1,time:now,seq:++seq,keys})
+ if(manual)manualTick(d,keys,view,++seq,now)
  const weather=weatherState(preset),step=Math.min(.15,Math.max(0,dt)),n=Math.max(1,Math.ceil(step/.025))
  for(let j=0;j<n;j++){
   t+=step/n;traffic(t)

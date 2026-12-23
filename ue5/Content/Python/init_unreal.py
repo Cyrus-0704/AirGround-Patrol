@@ -115,7 +115,7 @@ class Flight:
         for k,mode in MODES.items():
             if k in edge:self.pending=mode
         self.elapsed+=dt
-        if self.feed.send(dict(dt=self.elapsed,id=self.id,keys=[MOVES[k] for k in held if k in MOVES],cmd=self.pending,preset=WEATHER[self.weather])):
+        if self.feed.send(dict(dt=self.elapsed,id=self.id,view=self.view,keys=[MOVES[k] for k in held if k in MOVES],cmd=self.pending,preset=WEATHER[self.weather])):
             self.elapsed=0;self.pending=None
         if not self.feed.packet or time.monotonic()-self.feed.packet[0]>2:
             if self.frames%60==1:self.hud.set_text('LINXUN    /    WAITING FOR FLIGHT DATA')
