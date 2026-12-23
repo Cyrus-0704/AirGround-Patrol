@@ -158,7 +158,7 @@ def main():
     for tr in scene['tracks']:
         p=tr['keys'][0]
         a=static('Aircraft' if tr['id']<=26 else 'Rover',tr['name'],p[:3],p[5],'Fleet',True)
-        animate(seq,a,([x*100,y*100,z*100,r,pitch,yaw] for x,y,z,r,pitch,yaw in tr['keys']),step)
+        animate(seq,a,([x*100,y*100,z*100,-r,pitch,yaw] for x,y,z,r,pitch,yaw in tr['keys']),step)
         if tr['id']<=26:
             rule=u.AttachmentRule.KEEP_RELATIVE
             for i,(dx,dy) in enumerate([(-1,-1),(-1,1),(1,-1),(1,1)]):

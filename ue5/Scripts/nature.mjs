@@ -1,3 +1,4 @@
+import {landscape} from './landscape.mjs'
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import * as T from '../../assets/three.module.js'
@@ -60,11 +61,16 @@ for(const group of scene.children){
 const place=(key,x,y,z,yaw,s,h=s)=>{(instances[key]??=[]).push([x,y,z,yaw,s,h])}
 const clear=(x,z)=>Math.abs(x-roadX(z))<7||clearing(x,z)||Math.abs(x-towerX(z))<13||Math.hypot(x-168,z-516)<52||villages.some(v=>Math.hypot(x-v.x,z-v.z)<v.r)||Math.abs(x-gridYard[0])<34&&Math.abs(z-gridYard[1])<26||z>=1010&&z<=1810&&Math.abs(x-laneX(z))<6
 const moss=[0,2,3]
+const conifers=[0,1,2,6,7,8]
+const forest=Object.fromEntries(conifers.map(k=>[k,[]]))
 for(let i=0;i<6;i++)for(let j=0;j<6;j++){
  const {v}=read('Forest_'+i+j)
  for(let k=0;k<v.length;k+=12){
   const x=(v[k][0]+v[k+1][0])/2,z=(v[k][1]+v[k+1][1])/2
   const H=(v[k+2][2]-v[k][2])/1.12,h=ground(x,z)
+  const species=Math.floor(v[k][6]*10)
+  const id=conifers.includes(species)?species:conifers[(k/12+i*7+j)%6]
+  forest[id].push([x,z,h-.36,(x*137.5+z*13.8)%360,H*1.08,H])
   const core=Math.hypot(x-168,z-516)<220||Math.hypot(x-367,z-329)<150
   if(core||rand()<.13){
    const kind=H<11?4:rand()<.56?2:8
@@ -130,5 +136,11 @@ for(const side of [-1,1])for(let i=-12;i<=12;i++){
  const x=gridYard[0]+i*2.35,z=gridYard[1]+side*22.4
  if(Math.abs(i)>1)place('concrete_road_barrier',x,z,ground(x,z)+.1,0,1.48)
 }
+const extras=landscape({save,instances,place,clear,rand,library})
 for(const [k,v] of Object.entries(instances))console.log(k,v.length)
-save('Nature',{library,instances})
+for(const [key,rows] of Object.entries(instances))if(key.startsWith('Grove')){
+ const k=Number(key.slice(5))
+ rows.forEach((row,i)=>forest[k===9?conifers[i%6]:k].push(row))
+}
+console.log('Permanent trees',Object.values(forest).map(a=>a.length))
+save('Nature',{library,instances,extras,forest})

@@ -56,6 +56,9 @@ node ue5/Scripts/export.mjs
 $UE = 'D:\workspace\ue5\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 & $UE (Resolve-Path ue5/Linxun.uproject).Path -run=pythonscript "-script=$((Resolve-Path ue5/Scripts/build_scene.py).Path)" -nullrhi -unattended -nop4 -nosplash
 python ue5/Scripts/fetch_nature.py
+python ue5/Scripts/fetch_conifers.py
+python -m pip install numpy fast-simplification
+python ue5/Scripts/conifers.py
 node ue5/Scripts/nature.mjs
 & $UE (Resolve-Path ue5/Linxun.uproject).Path -run=pythonscript "-script=$((Resolve-Path ue5/Scripts/apply_nature.py).Path)" -nullrhi -unattended -nop4 -nosplash
 node ue5/Scripts/test_dynamics.mjs

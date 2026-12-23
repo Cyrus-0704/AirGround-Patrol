@@ -86,6 +86,8 @@ class Flight:
         self.hud=actors(u.TextRenderActor)[0].get_component_by_class(u.TextRenderComponent)
         self.keys={k:key(k) for k in [*MOVES,*MODES,'Tab','V','F','B','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero']}
         self.blades=[(self.units[name(i)+'_Rotor'+str(j)],i-1,j) for i in range(1,27) for j in range(4)]
+        self.sweeps=[self.units['Vista_Sweep_'+name(i)+'_Rotor'+str(j)] for i in range(1,27) for j in range(4)]
+        self.in_air=[False]*26
         self.spin=0.
         self.feed=Feed(mirror)
         for a in actors(u.LevelSequenceActor):
@@ -106,6 +108,15 @@ class Flight:
             edge={150:{'M'},210:{'H'},245:{'P'},300:{'B'},350:{'V'},400:{'F'},480:{'B','V'},550:{'R'}}.get(self.frames,set())
             if 150<=self.frames<210:held={'W','SpaceBar'}
             if edge:u.log('LINXUN test '+str(edge))
+        if '-LinxunDescentTest' in CMD:
+            edge={390:{'M'},710:{'H'}}.get(self.frames,set())
+            held={'LeftControl'} if 390<=self.frames<710 else set()
+            if self.frames in (230,380,480,555,640,730):
+                u.log('LINXUN descent sample '+str(self.frames))
+                u.SystemLibrary.execute_console_command(self.world,'Shot')
+            if self.frames>=770:
+                u.SystemLibrary.execute_console_command(self.world,'quit')
+                return
         if 'Tab' in edge:self.id=(self.id-1+(-1 if 'LeftShift' in held else 1))%31+1
         if 'B' in edge:self.id=27 if self.id<27 else 1
         for i,n in enumerate('One Two Three Four Five Six Seven Eight Nine Zero'.split()):
@@ -122,13 +133,21 @@ class Flight:
             return
         stamp,pkt=self.feed.packet
         self.spin=(self.spin+dt*1450)%360
+        for i,p in enumerate(pkt['poses'][:26]):
+            airborne=p[10]>1.15
+            if airborne!=self.in_air[i]:
+                for j in range(4):
+                    self.blades[i*4+j][0].static_mesh_component.set_visibility(not airborne)
+                    self.sweeps[i*4+j].set_actor_hidden_in_game(not airborne)
+                    self.sweeps[i*4+j].static_mesh_component.set_visibility(airborne)
+                self.in_air[i]=airborne
         for blade,i,j in self.blades:
             turn=self.spin if pkt['poses'][i][10]>1.15 else 0.
             blade.set_actor_relative_rotation(R(0,0,35*j+(1 if j in [0,3] else -1)*turn),False,True)
         if stamp==self.last:return
         self.last=stamp
         for a,p in zip(self.fleet,pkt['poses']):
-            a.set_actor_location_and_rotation(V(*[v*100 for v in p[:3]]),R(*p[3:6]),False,True)
+            a.set_actor_location_and_rotation(V(*[v*100 for v in p[:3]]),R(-p[3],p[4],p[5]),False,True)
         p=pkt['poses'][self.id-1]
         x,y,z,roll,pitch,yaw,tilt,pan,mode,battery,alt,speed=p
         rover=self.id>26
@@ -142,14 +161,14 @@ class Flight:
         else:
             dist=5 if rover else 12
             angle=math.radians(yaw)
-            eye=max(z+(2.65 if rover else 4.15),pkt.get('floor',-100)+2)
+            eye=max(z+(2.65 if rover else 3.65),pkt.get('floor',-100)+2)
             loc=V((x-dist*math.cos(angle))*100,(y-dist*math.sin(angle))*100,eye*100)
-            rot=R(0,-math.degrees(math.atan2(eye-z-(.8 if rover else 0),dist))+8,yaw)
+            rot=R(0,-math.degrees(math.atan2(eye-z-(.8 if rover else 0),dist))+8.5,yaw)
         self.cam.set_actor_location_and_rotation(loc,rot,False,True)
         preset=pkt['preset']
         if preset!=self.last_weather:
             self.last_weather=preset
-            d,lux={'clear':(.0028,4.6),'cloudy':(.011,3.1),'fog':(.075,2.4),'rain':(.035,1.6),'gust':(.008,4.1)}[preset]
+            d,lux={'clear':(.0032,4.5),'cloudy':(.011,3.1),'fog':(.075,2.4),'rain':(.035,1.6),'gust':(.008,4.1)}[preset]
             self.fog.set_fog_density(d)
             self.sun.set_intensity(lux)
         if stamp-getattr(self,'last_hud',0)>.1:
@@ -158,8 +177,13 @@ class Flight:
         if stamp-self.last_log>1.5:
             self.last_log=stamp
             u.log('LINXUN %s %s altitude=%.2f m speed=%.2f m/s battery=%.1f%% weather=%s'%(name(self.id),mode,alt,speed,battery,preset))
-        if '-LinxunCapture' in CMD and self.frames in (12,90,420,950):
-            u.SystemLibrary.execute_console_command(self.world,'HighResShot 1280x720')
+        if '-LinxunCapture' in CMD and self.frames in (12,90,420,950,1560):
+            u.SystemLibrary.execute_console_command(self.world,'Shot')
+        if '-LinxunCapture' in CMD and self.frames==60:
+            for cv in ['r.AntiAliasingMethod','r.ScreenPercentage','r.TSR.History.ScreenPercentage','r.Tonemapper.Sharpen','r.MaxAnisotropy','r.MotionBlurQuality']:
+                u.SystemLibrary.execute_console_command(self.world,cv)
+        if '-LinxunCapture' in CMD and self.frames==200:
+            u.SystemLibrary.execute_console_command(self.world,'Shot')
 
 def tick(dt):
     global current

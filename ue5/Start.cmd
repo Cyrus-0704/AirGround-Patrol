@@ -21,4 +21,4 @@ if "%MODE%"=="-LinxunLive" (
     set "MODE="
   )
 )
-start "" "%EDITOR%" "%~dp0Linxun.uproject" /Game/Maps/LinxunValley -game -windowed -ResX=1600 -ResY=900 -NoSplash -NoP4 -ExecCmds="t.MaxFPS 30,r.ScreenPercentage 100" %MODE%
+start "" "%EDITOR%" "%~dp0Linxun.uproject" /Game/Maps/LinxunValley -game -fullscreen -UseDesktopResolutionForFullscreen -ResX=2560 -ResY=1600 -NoSplash -NoP4 -ExecCmds="t.MaxFPS 60,r.ScreenPercentage 100" %MODE%
