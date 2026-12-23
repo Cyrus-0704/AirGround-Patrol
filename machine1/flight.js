@@ -35,6 +35,20 @@ let selected = 1
 let view = 'chase', rescueView=false
 let socket, video, status = {}, frameRate = 0, messageTimer, retired=false
 const runId = crypto.randomUUID()
+// Opt-in, local-only mirror. Never block the video encoder on the editor.
+const mirrorUE = new URLSearchParams(location.search).get('ue') === '1'
+let uePending=false, nextUE=0
+function mirrorFleet(now) {
+  if (!mirrorUE || uePending || now<nextUE) return
+  nextUE=now+50
+  const poses=drones.map(({state:s})=>[s.x,s.z,s.y,s.roll,s.pitch,s.yaw-90,
+    s.cameraPitch??-s.gimbal,s.pan,s.mode,s.battery,s.altitude,s.speed])
+  uePending=true
+  fetch('http://127.0.0.1:18763/pose',{
+    method:'POST',body:JSON.stringify({poses,preset:weather.preset}),
+    credentials:'omit',signal:AbortSignal.timeout(500)
+  }).catch(()=>{nextUE=performance.now()+2000}).finally(()=>{uePending=false})
+}
 const send = msg => {
   if (socket?.readyState === WebSocket.OPEN) {
     if (msg.cmd==='MANUAL_MOVE' && status.owners?.[msg.id-1]==='local') {
@@ -640,6 +654,7 @@ function render(now) {
   scheduleSwap(now*.001)
   allocate(now*.001)
   update(drones, now*.001, weather)
+  mirrorFleet(now)
   const burning=fire.active
   helicopter.update(dt,now*.001,weather,fire)
   if(burning && !fire.active)notice('投水命中，明火已熄灭')
