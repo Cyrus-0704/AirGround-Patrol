@@ -177,3 +177,7 @@ def tick(dt):
 current=None
 if '-LinxunLive' in CMD or '-LinxunMirror' in CMD:
     token=u.register_slate_post_tick_callback(tick)
+
+if '-LinxunDev' in CMD and '-game' not in CMD and '-run=' not in CMD.lower():
+    import linxun_mailbox
+    linxun_mailbox.start(Flight)
