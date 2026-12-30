@@ -138,7 +138,7 @@ export function thunder(scene) {
     }
   }
   let elapsed=0, next=6, first=true, age=2
-  function update(dt,weather,canIgnite,ignite) {
+  function update(dt,weather,canIgnite,ignite,onStrike) {
     if(weather.preset!=='rain') {
       elapsed=0;next=5;first=true;age=2
     } else {
@@ -151,6 +151,7 @@ export function thunder(scene) {
         } else {
           discharge(800+Math.random()*1100,-1500+Math.random()*700)
         }
+        onStrike?.(light.position)
         age=0
         first=false
         next=elapsed+13+Math.random()*19

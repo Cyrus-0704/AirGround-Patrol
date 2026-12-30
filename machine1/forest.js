@@ -222,7 +222,7 @@ export function buildScene() {
   if(!buildings.tilted) buildings.toggleTower()
   const wind={offsetX:0,offsetZ:0}
   let previous=0
-  function update(drones, time, weather) {
+  function update(drones, time, weather, onStrike) {
     const dt=Math.min(.1,Math.max(0,time-previous))
     previous=time
     buildings.tower.update(dt)
@@ -233,7 +233,7 @@ export function buildScene() {
         drone.flash={point:[x+Math.random()*30-15,z+Math.random()*30-15],until:time+20}
         drone.navigator?.alert(x,z,time)
       }
-    })
+    },onStrike)
     sampleWind(weather,incident.x,incident.z,42,time,wind)
     wind.offsetX+=dt*wind.windX
     wind.offsetZ+=dt*wind.windZ

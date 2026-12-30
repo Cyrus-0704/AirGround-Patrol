@@ -1,3 +1,4 @@
+import {lightningClock,drawLightning} from './thunder.js'
 import {drawStorm} from './ue-rain.js'
 import {height,waterLevel,patrolHeight} from '../assets/terrain.js'
 import {mapTrees} from './ground-path.js'
@@ -75,7 +76,8 @@ export async function connectUE(canvas,loading,signal){
     }
   }
   loading.textContent='UE5 正在生成首帧…'
-  if(pixel)return pixelRenderer(canvas,loading,signal)
+  const lightning=lightningClock((x,z)=>Math.max(waterLevel,height(x,z)))
+  if(pixel)return pixelRenderer(canvas,loading,signal,lightning)
   const ctx=canvas.getContext('2d',{alpha:false})
   let busy=false,next=0,count=0,turn=0
   return {
@@ -88,6 +90,7 @@ export async function connectUE(canvas,loading,signal){
         const s=drones[selected-1].state
         const width=canvas.clientWidth>1280?1920:1280
         const camera=view==='first'?onboard(s,width):external(s,view,orbit,width)
+        const strike=lightning(now,weather,camera)
         const due=streams.filter(t=>t.ready&&(t.capture||t.due<=now))
         const priority=t=>t.capture?4:t.driving?3:active(t.id)?2:1
         due.sort((a,b)=>priority(b)-priority(a)||a.due-b.due)
@@ -116,6 +119,7 @@ export async function connectUE(canvas,loading,signal){
           const h=width*9/16
           if(canvas.width!==width||canvas.height!==h){canvas.width=width;canvas.height=h}
           ctx.drawImage(images[0],0,0)
+          drawLightning(ctx,camera,strike,now)
           drawStorm(ctx,camera,weather,now)
           if(view!=='first')guides(ctx,camera,drones,scope,selected)
           loading.hidden=true
@@ -126,6 +130,7 @@ export async function connectUE(canvas,loading,signal){
           const fps=active(t.id)?t.fps:1
           if(weather.preset==='rain'){
             t.context.drawImage(images[i+1],0,0)
+            drawLightning(t.context,views[i+1],strike,now)
             drawStorm(t.context,views[i+1],weather,now)
             t.draw(t.canvas,state,performance.now(),fps)
           }else t.draw(images[i+1],state,performance.now(),fps,encoded[i+1])
@@ -146,7 +151,7 @@ export async function connectUE(canvas,loading,signal){
 }
 
 // The browser owns flight simulation. Pose updates never wait for a rendered image.
-function pixelRenderer(canvas,loading,signal){
+function pixelRenderer(canvas,loading,signal,lightning){
   const main=document.createElement('video'),fleet=document.createElement('video')
   main.className='pixelViewport'
   main.setAttribute('aria-hidden','true')
@@ -175,6 +180,7 @@ function pixelRenderer(canvas,loading,signal){
     if(crop.width!==w||crop.height!==h){crop.width=w;crop.height=h}
     const height=video.displayHeight??video.videoHeight,y=height*16/736
     ctx.drawImage(video,0,y,video.displayWidth??video.videoWidth,height-y,0,0,w,h)
+    drawLightning(ctx,job.camera,job.strike,start)
     drawStorm(ctx,job.camera,job.weather,start)
     t.draw(crop,state,now,job.fps)
   }
@@ -193,9 +199,11 @@ function pixelRenderer(canvas,loading,signal){
       if(closing||busy||now<next)return
       const s=drones[selected-1].state
       const camera=view==='first'?onboard(s,1920):external(s,view,orbit,1920)
+      const strike=lightning(now,weather,camera)
       if(!document.hidden&&now-lastOverlay>25){
         lastOverlay=now
         overlay.clearRect(0,0,1920,1080)
+        drawLightning(overlay,camera,strike,now)
         drawStorm(overlay,camera,weather,now)
         if(view!=='first')guides(overlay,camera,drones,scope,selected)
       }
@@ -212,7 +220,7 @@ function pixelRenderer(canvas,loading,signal){
         if(t){
           const state={...drones[t.id-1].state},fps=active(t.id)?t.fps:1
           const lens=onboard(state,t.canvas.width)
-          jobs.set(seq,{t,state,gen:t.generation,start:now,fps,weather,camera:lens})
+          jobs.set(seq,{t,state,gen:t.generation,start:now,fps,weather,strike,camera:lens})
           if(jobs.size>90)jobs.delete(jobs.keys().next().value)
           views.push(lens)
           t.pixelDue=now+(pilot&&!t.driving?5000:1000/fps)

@@ -1,3 +1,8 @@
+import {enableThunder,playThunder,silenceThunder} from './thunder.js'
+window.addEventListener('pointerdown',enableThunder,{capture:true})
+window.addEventListener('keydown',enableThunder,{capture:true})
+window.addEventListener('pagehide',silenceThunder)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)silenceThunder()})
 import {colors} from '/assets/fleet.js'
 const query=new URLSearchParams(location.search)
 let useUE=query.get('renderer')!=='three' && query.get('ue')!=='1'
@@ -460,6 +465,7 @@ function refresh() {
 function onCommand(msg) {
   if(msg.type==='SUPERSEDED') {
     retired=true
+    silenceThunder()
     ueSession?.abort()
     pending?.abort()
     controls.destroy()
@@ -501,6 +507,7 @@ function onCommand(msg) {
   const drone=drones[msg.id-1]
   if(msg.cmd==='SET_WEATHER') {
     weather=weatherState(msg.preset,msg.speed,msg.direction)
+    if(weather.preset!=='rain')silenceThunder()
     streams.forEach(s=>s.force=true)
   }
   else if(msg.cmd==='TOGGLE_TOWER') buildings.toggleTower(true)
@@ -687,7 +694,10 @@ function render(now) {
       current:()=>!retired&&id===selected&&mode===view})
     if(now>=nextInstruments){refreshInstruments(selectedDrone().state);nextInstruments=now+40}
   }else{
-  update(drones, now*.001, weather)
+  update(drones, now*.001, weather,point=>{
+    const s=selectedDrone().state
+    playThunder(Math.hypot(s.x-point.x,s.y-point.y,s.z-point.z))
+  })
   mirrorFleet(now)
   const burning=fire.active
   helicopter.update(dt,now*.001,weather,fire)
@@ -820,6 +830,7 @@ async function switchEngine(target){
     return
   }
   pending=null
+  silenceThunder()
   useUE=target
   canvas.style.opacity=target?'0':'1'
   helicopter=target?idleHelicopter:threeWorld.helicopter
