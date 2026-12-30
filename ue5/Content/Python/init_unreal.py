@@ -86,8 +86,12 @@ class Flight:
         self.hud=actors(u.TextRenderActor)[0].get_component_by_class(u.TextRenderComponent)
         self.keys={k:key(k) for k in [*MOVES,*MODES,'Tab','V','F','B','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero']}
         self.blades=[(self.units[name(i)+'_Rotor'+str(j)],i-1,j) for i in range(1,27) for j in range(4)]
-        self.sweeps=[self.units['Vista_Sweep_'+name(i)+'_Rotor'+str(j)] for i in range(1,27) for j in range(4)]
-        self.in_air=[False]*26
+        # Keep the actual blades at every altitude. The baked sweep meshes
+        # read as stationary yellow hoops when viewed from above.
+        for blade,_,_ in self.blades:
+            blade.static_mesh_component.set_visibility(True)
+            sweep=self.units.get('Vista_Sweep_'+blade.get_actor_label())
+            if sweep:sweep.set_actor_hidden_in_game(True)
         self.spin=0.
         self.feed=Feed(mirror)
         for a in actors(u.LevelSequenceActor):
@@ -132,17 +136,11 @@ class Flight:
             if self.frames%60==1:self.hud.set_text('LINXUN    /    WAITING FOR FLIGHT DATA')
             return
         stamp,pkt=self.feed.packet
-        self.spin=(self.spin+dt*1450)%360
-        for i,p in enumerate(pkt['poses'][:26]):
-            airborne=p[10]>1.15
-            if airborne!=self.in_air[i]:
-                for j in range(4):
-                    self.blades[i*4+j][0].static_mesh_component.set_visibility(not airborne)
-                    self.sweeps[i*4+j].set_actor_hidden_in_game(not airborne)
-                    self.sweeps[i*4+j].static_mesh_component.set_visibility(airborne)
-                self.in_air[i]=airborne
+        # Limit visual advance to avoid backwards rotation on slow frames.
+        self.spin=(self.spin+min(dt*1080,55))%360
         for blade,i,j in self.blades:
-            turn=self.spin if pkt['poses'][i][10]>1.15 else 0.
+            pose=pkt['poses'][i]
+            turn=self.spin if pose[8] not in ('LANDED','SWAP') and pose[10]>1.05 else 0.
             blade.set_actor_relative_rotation(R(0,0,35*j+(1 if j in [0,3] else -1)*turn),False,True)
         if stamp==self.last:return
         self.last=stamp
