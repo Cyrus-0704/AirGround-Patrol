@@ -320,6 +320,7 @@ function syncStreams(reschedule=false) {
     s.driving=remote?.id===s.id
     if(changed || reschedule) {
       s.due=active?0:now+(remote?5000:330)*s.id/streams.length
+      s.pixelDue=s.due
       s.force=true
     }
   }
@@ -506,7 +507,7 @@ function onCommand(msg) {
   else if(msg.cmd==='KEYFRAME') streams.forEach(s=>{
     if((msg.all || s.id===msg.id) && (!remote || s.driving)) {
       s.force=true
-      if(!msg.all || s.driving)s.due=0
+      if(!msg.all || s.driving)s.pixelDue=s.due=0
     }
   })
   else if(msg.cmd==='CAPTURE' && drone) {

@@ -161,8 +161,8 @@ function pixelRenderer(canvas,loading){
     t.pixelStamp=start
     const {width:w,height:h}=t.canvas
     if(crop.width!==w||crop.height!==h){crop.width=w;crop.height=h}
-    const y=video.videoHeight*16/736
-    ctx.drawImage(video,0,y,video.videoWidth,video.videoHeight-y,0,0,w,h)
+    const height=video.displayHeight??video.videoHeight,y=height*16/736
+    ctx.drawImage(video,0,y,video.displayWidth??video.videoWidth,height-y,0,0,w,h)
     t.draw(crop,state,now,job.fps)
   }
   const closeFleet=receive('Fleet',fleet,deliver,msg=>console.warn('UE5 Fleet',msg))
@@ -182,19 +182,20 @@ function pixelRenderer(canvas,loading){
       const views=[camera]
       seq=seq%65535+1
       if(now>=nextAux){
+        const pilot=streams.find(t=>t.driving)
         const due=streams.filter(t=>t.ready&&(t.capture||(t.pixelDue??0)<=now))
         const priority=t=>t.capture?4:t.driving?3:active(t.id)?2:1
         due.sort((a,b)=>priority(b)-priority(a)||(a.pixelDue??0)-(b.pixelDue??0))
         const first=due[0]
         const background=due.find(t=>!active(t.id))
-        const t=first&&!first.capture&&background&&++turn%3===0?background:first
+        const t=first&&!pilot&&!first.capture&&background&&++turn%3===0?background:first
         if(t){
           const state={...drones[t.id-1].state},fps=active(t.id)?t.fps:1
           jobs.set(seq,{t,state,gen:t.generation,start:now,fps})
           if(jobs.size>90)jobs.delete(jobs.keys().next().value)
           views.push(onboard(state,t.canvas.width))
-          t.pixelDue=now+1000/fps
-          nextAux=now+37
+          t.pixelDue=now+(pilot&&!t.driving?5000:1000/fps)
+          nextAux=now+(pilot?30:37)
         }
       }
       const poses=drones.map(({state:p})=>[p.x,p.z,p.y,p.roll,p.pitch,p.yaw-90,p.cameraPitch??-p.gimbal,p.pan,p.mode,p.battery,p.altitude,p.speed])

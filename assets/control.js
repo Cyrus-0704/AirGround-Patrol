@@ -13,7 +13,7 @@ export function middleRecenter(surface, reset) {
 }
 
 // Both consoles share the same input state. Only the gateway issues leases.
-export function pilot(send, selected, side, onFlightPage = () => true, videoReady = () => true, aircraft = () => null) {
+export function pilot(send, selected, side, onFlightPage = () => true, videoReady = () => true, aircraft = () => null, autoFullscreen = true) {
     let status = {}, driving = 0, wanted = 0, seq = 0, epoch = 0, pauseUntil = 0;
     const keys = new Set();
     const xbox = new XboxPilot();
@@ -88,7 +88,8 @@ export function pilot(send, selected, side, onFlightPage = () => true, videoRead
             if (!videoReady(id)) return;
             if (wanted && wanted !== id) release();
             wanted = id;
-            if (!requested && (window.patrolDesktop || !xbox.using && navigator.userActivation?.isActive)) captureKeys();
+            if (!requested && (window.patrolDesktop || !xbox.using && navigator.userActivation?.isActive &&
+                (autoFullscreen || document.fullscreenElement))) captureKeys();
         }
         if (cmd==='MANUAL_MOVE') {
             if (id !== driving || videoPaused()) return;

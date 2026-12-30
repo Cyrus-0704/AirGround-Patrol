@@ -49,8 +49,10 @@ function send(message) {
       ['TAKE_CONTROL','MANUAL_MOVE','AUTO_PATROL','HOVER','RETURN_HOME'].includes(message.cmd)) return;
   channel.send(JSON.stringify(message));
 }
+// Entering fullscreen during a grant can stall the video or blur the console.
+// Let the operator enter fullscreen first if keyboard locking is needed.
 const control = pilot(send,() => selected,'remote',() => page==='overview' || page==='pilot',id => !locked(pick(id)) && feeds.fresh(id),
-  ()=>page==='pilot'?pick(selected):null);
+  ()=>page==='pilot'?pick(selected):null,false);
 middleRecenter($('screen'),()=>{
   if (page==='pilot' && !locked(pick(selected)) && status.owners?.[selected-1]!=='local')
     control.command('CAMERA_ROTATE');

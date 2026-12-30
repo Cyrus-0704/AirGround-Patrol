@@ -7,12 +7,13 @@ export function receive(streamerId,video,onFrame,onStatus){
   function connect(){
     const ws=new WebSocket('ws://127.0.0.1:18765')
     const pc=new RTCPeerConnection({iceServers:[],bundlePolicy:'max-bundle'})
-    let timer,callback,ended=false,chain=Promise.resolve(),pending=[],last=performance.now()
+    let timer,callback,reader,ended=false,chain=Promise.resolve(),pending=[],last=performance.now()
     const send=message=>{if(ws.readyState===1)ws.send(JSON.stringify(message))}
     function end(){
       if(ended)return
       ended=true
       clearInterval(timer)
+      reader?.cancel().catch(()=>{})
       if(callback!=null)video.cancelVideoFrameCallback(callback)
       ws.close()
       pc.close()
@@ -29,13 +30,35 @@ export function receive(streamerId,video,onFrame,onStatus){
       last=performance.now()
       onFrame(video,now,meta)
     }
+    // A hidden flight tab may stop presenting video even while RTP is arriving.
+    // Consume the fleet track directly, without relying on compositor callbacks.
+    async function pump(){
+      try{
+        while(!ended){
+          const {value,done}=await reader.read()
+          if(done)break
+          try{
+            last=performance.now()
+            if(!ended)onFrame(value,last)
+          }finally{value.close()}
+        }
+      }catch(err){if(!ended)console.warn('Fleet track',err.message)}
+      finally{end()}
+    }
     pc.ontrack=({track,receiver})=>{
       if(track.kind!=='video')return
       if('jitterBufferTarget' in receiver)receiver.jitterBufferTarget=0
+      track.onended=end
+      if(streamerId==='Fleet'&&globalThis.MediaStreamTrackProcessor){
+        try{
+          reader=new MediaStreamTrackProcessor({track,maxBufferSize:1}).readable.getReader()
+          pump()
+          return
+        }catch(err){console.warn('Fleet video fallback',err.message)}
+      }
       video.srcObject=new MediaStream([track])
       video.play().catch(err=>{if(!ended)console.warn(streamerId,err)})
       callback=video.requestVideoFrameCallback(frame)
-      track.onended=end
     }
     pc.onicecandidate=({candidate})=>{if(candidate)send({type:'iceCandidate',candidate:candidate.toJSON()})}
     pc.onconnectionstatechange=()=>{
@@ -74,7 +97,7 @@ export function receive(streamerId,video,onFrame,onStatus){
     ws.onclose=end
     ws.onerror=end
     timer=setInterval(()=>{
-      if(!document.hidden&&performance.now()-last>10000)end()
+      if((reader||!document.hidden)&&performance.now()-last>10000)end()
     },2000)
   }
   connect()
@@ -87,7 +110,7 @@ export function tagReader(){
   strip.width=32;strip.height=1
   const ctx=strip.getContext('2d',{willReadFrequently:true})
   return video=>{
-    const w=video.videoWidth,h=video.videoHeight
+    const w=video.displayWidth??video.videoWidth,h=video.displayHeight??video.videoHeight
     if(!w||!h)return 0
     ctx.drawImage(video,0,4*h/736,w,8*h/736,0,0,32,1)
     const rgba=ctx.getImageData(0,0,32,1).data

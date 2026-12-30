@@ -165,3 +165,20 @@ for(const side of ['local','remote']){
   pilot2.destroy()
   console.log('PASS',side,'R3 only resets selected camera once and respects the other pilot')
 }
+
+// Remote console can opt out of fullscreen transitions while acquiring a lease.
+{
+  const log=[]
+  const remote=pilot(m=>log.push(m),()=>1,'remote',()=>true,()=>true,()=>null,false)
+  const grant={flight:true,owners:['remote'],leases:[17]}
+  document.fullscreenElement=null
+  remote.command('TAKE_CONTROL')
+  remote.update(grant)
+  await flush()
+  assert.equal(document.fullscreenElement,null)
+  assert.equal(log.at(-1).cmd,'MANUAL_MOVE')
+  window.dispatchEvent(new Event('blur'))
+  assert.equal(log.at(-1).cmd,'RELEASE_CONTROL')
+  remote.destroy()
+  console.log('PASS windowed remote grant, heartbeat and blur release')
+}
