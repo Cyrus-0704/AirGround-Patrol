@@ -12,6 +12,10 @@
 <body>
   <header>
     <div class="brand"><svg aria-hidden="true" viewBox="0 0 44 44"><path fill="#54efc6" d="M2 32 19 4l5 8-12 20Z"/><path fill="#c5fff0" d="m17 32 11-18 14 23H28l-3-5h7l-4-7-7 12H2l3-5Z"/></svg><h1>林巡</h1><span>飞行模拟台</span></div>
+    <div class="engineSwitch" role="group" aria-label="切换渲染引擎">
+      <button type="button" data-engine="ue5" aria-pressed="false" title="使用本机 UE5 渲染服务">UE5</button>
+      <button type="button" data-engine="three" aria-pressed="false" title="使用浏览器 Three.js 渲染">Three.js</button>
+    </div>
     <nav aria-label="巡检环境">
       <div class="mission" title="空地分区联巡 · 跟随选中设备"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9 12 3 22 9 12 15ZM2 13l10 6 10-6M2 17l10 6 10-6"/></svg>
         <span id="mission">森林巡检</span>

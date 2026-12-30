@@ -52,26 +52,30 @@ function guides(ctx,camera,drones,scope,selected){
   }
   ctx.restore()
 }
-export async function connectUE(canvas,loading){
+export async function connectUE(canvas,loading,signal){
   loading.hidden=false
   loading.textContent='正在连接 UE5 渲染器…'
   let pixel=false
   for(;;){
     try{
-      const health=await fetch(url+'/health',{...options,signal:AbortSignal.timeout(2500)})
+      const health=await fetch(url+'/health',{...options,signal:AbortSignal.any([signal,AbortSignal.timeout(2500)])})
+      if(!health.ok)throw Error(health.status)
       pixel=(await health.text())==='PixelStreaming2'
-      const res=await fetch(url+'/trunks',{...options,signal:AbortSignal.timeout(6000)})
+      const res=await fetch(url+'/trunks',{...options,signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])})
       if(!res.ok)throw Error(res.status)
       const cells=await res.json()
+      signal.throwIfAborted()
       mapTrees(cells.map(([x,z,array])=>({mesh:{geometry:{boundingSphere:{center:{x,z}},attributes:{tree:{array}}}}})))
       break
     }catch{
-      loading.textContent='等待本机 UE5 渲染器 · 请启动 ue5/Web.cmd'
+      signal.throwIfAborted()
+      loading.textContent='等待 UE5 · 可切换到 Three.js，或启动 ue5/Web.cmd'
       await new Promise(resolve=>setTimeout(resolve,1500))
+      signal.throwIfAborted()
     }
   }
   loading.textContent='UE5 正在生成首帧…'
-  if(pixel)return pixelRenderer(canvas,loading)
+  if(pixel)return pixelRenderer(canvas,loading,signal)
   const ctx=canvas.getContext('2d',{alpha:false})
   let busy=false,next=0,count=0,turn=0
   return {
@@ -107,6 +111,7 @@ export async function connectUE(canvas,loading){
           images.push(image);offset+=len
           if(image.width!==v[7]||image.height!==v[7]*9/16)throw Error('UE5 frame size')
         }
+        if(signal.aborted)return
         if(current()){
           const h=width*9/16
           if(canvas.width!==width||canvas.height!==h){canvas.width=width;canvas.height=h}
@@ -127,6 +132,7 @@ export async function connectUE(canvas,loading){
           t.due=now+1000/fps
         })
       }catch(e){
+        if(signal.aborted)return
         console.warn('UE5 render',e)
         loading.hidden=false
         loading.textContent='UE5 画面中断 · 正在重连'
@@ -140,7 +146,7 @@ export async function connectUE(canvas,loading){
 }
 
 // The browser owns flight simulation. Pose updates never wait for a rendered image.
-function pixelRenderer(canvas,loading){
+function pixelRenderer(canvas,loading,signal){
   const main=document.createElement('video'),fleet=document.createElement('video')
   main.className='pixelViewport'
   main.setAttribute('aria-hidden','true')
@@ -173,7 +179,13 @@ function pixelRenderer(canvas,loading){
     t.draw(crop,state,now,job.fps)
   }
   const closeFleet=receive('Fleet',fleet,deliver,msg=>console.warn('UE5 Fleet',msg))
-  window.addEventListener('pagehide',()=>{closing=true;closeMain();closeFleet();jobs.clear()},{once:true})
+  signal.addEventListener('abort',()=>{
+    closing=true
+    closeMain()
+    closeFleet()
+    jobs.clear()
+    main.remove()
+  },{once:true})
   return {
     frames(){const n=count;count=0;return n},
     async draw({now,drones,selected,view,orbit,weather,streams,active,scope}){
@@ -216,6 +228,7 @@ function pixelRenderer(canvas,loading){
         if(!r.ok)throw Error('HTTP '+r.status)
         poseError=false
       }catch{
+        if(closing)return
         poseError=true
         status('姿态连接中断，正在重连')
         next=performance.now()+500

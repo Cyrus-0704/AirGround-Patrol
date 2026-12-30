@@ -16,7 +16,9 @@
 - 浏览器通过 WebCodecs 或本机 FFmpeg 将设备视频送入原 /video 链路，网关和算力机无需运行 Pixel Streaming。浏览器编码器不可用时会使用原来的内存 JPEG 转码备选路径。飞行台主画面不经过这个编码器。
 - 运行 `node ue5/Scripts/test_web.mjs` 可检查姿态校验、旧接口隔离与两条流的注册。画面异常时检查 Saved/Logs/LinxunWeb.log、Saved/signal.err 及 Saved/Streaming 日志。切换渲染方式前先停止原进程。需要排查兼容性时，可用 `ue5\Web.cmd legacy` 或常驻编辑器的 `ue5\Dev.cmd web` 启用旧截图传输，再刷新网页。编辑器模式通过 `ue5\Dev.cmd stop` 结束。
 
-UE5 尚未移植旧场景的动态火情、消防直升机、杆塔故障、泥石流、动物和人员事件，相关视觉任务可通过 [Three.js 兼容入口](http://127.0.0.1:8081/?renderer=three) 运行。切换入口时请在同一标签页替换地址，会重新初始化飞行状态。
+飞行台顶部的 **UE5 / Three.js** 按钮可在启动等待期间或巡航中切换引擎。切换沿用同一组设备、天气、视角和网关连接。首次加载 Three.js 需要下载本机模型，可能出现短暂停顿。切换后地址栏同步更新，刷新会按该地址重新开始仿真。默认入口使用 UE5，未安装 UE5 时可直接打开 [Three.js 入口](http://127.0.0.1:8081/?renderer=three)。
+
+切到 Three.js 后网页断开 Pixel Streaming，后台 UE5 进程仍保留。需要释放内存时运行 `ue5\Web.cmd stop`，切回前用 `ue5\Web.cmd` 启动。动态火情、消防直升机、杆塔故障、泥石流、动物和人员事件仍仅在 Three.js 下运行。
 
 ![UE 实机截图](Patrol.png)
 

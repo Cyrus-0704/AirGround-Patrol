@@ -1,7 +1,7 @@
 import {colors} from '/assets/fleet.js'
 const query=new URLSearchParams(location.search)
-const useUE=query.get('renderer')!=='three' && query.get('ue')!=='1'
-const T=useUE?null:await import('/assets/three.module.js')
+let useUE=query.get('renderer')!=='three' && query.get('ue')!=='1'
+let T,corridorMesh,rescueBoundary,fireSite,smokeSite
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 import {pilot,middleRecenter} from '/assets/control.js'
 import {controller,readSticks} from '/assets/gamepad.js'
@@ -13,15 +13,12 @@ import {Drone, rad} from './drone.js'
 import {airTraffic} from './traffic.js'
 import {Rover} from './rover.js'
 import {corridor} from '/assets/corridor.js'
-const {corridorMesh,rescueBoundary}=useUE?{}:await import('/assets/airspace.js')
 import {routeHint,routeLayers} from '/assets/route-layers.js'
-const {createHelicopter}=useUE?{}:await import('./helicopter.js')
 import {dispatcher,swapPlanner} from './patrol.js'
 import {createSensors} from './sensors.js'
 import {CameraStream} from './encoder.js'
 import {profiles,qualityOptions} from '/assets/video-quality.js'
 import {instruments,viewHeading,moveOrbit} from './instruments.js'
-const {buildScene,fireSite,smokeSite}=useUE?{}:await import('./forest.js')
 
 const el = id => document.getElementById(id)
 const showInstruments = instruments(el('compass'),el('attitude'))
@@ -43,7 +40,7 @@ const runId = crypto.randomUUID()
 const mirrorUE = new URLSearchParams(location.search).get('ue') === '1'
 let uePending=false, nextUE=0
 function mirrorFleet(now) {
-  if (!mirrorUE || uePending || now<nextUE) return
+  if (useUE || !mirrorUE || uePending || now<nextUE) return
   nextUE=now+50
   const poses=drones.map(({state:s})=>[s.x,s.z,s.y,s.roll,s.pitch,s.yaw-90,
     s.cameraPitch??-s.gimbal,s.pan,s.mode,s.battery,s.altitude,s.speed])
@@ -129,10 +126,8 @@ el('prevPage').onclick=e=>{pageOf(sheet-1);e.currentTarget.blur()}
 el('nextPage').onclick=e=>{pageOf(sheet+1);e.currentTarget.blur()}
 el('locateCurrent').onclick=e=>{revealCurrent();e.currentTarget.blur()}
 const wideFov=2*Math.atan(Math.tan(85*rad/2)*9/16)/rad
-const cameras=useUE?[]:streams.map(()=>new T.PerspectiveCamera(wideFov,16/9,.15,5500))
-for(const camera of cameras) camera.userData.stream=true
-const mainCamera=useUE?null:new T.PerspectiveCamera(57,1,.15,5500)
-const pin=el('waypointPin'), projected=useUE?null:new T.Vector3()
+let cameras,mainCamera,projected,guideScene
+const pin=el('waypointPin')
 const canvas=el('scene')
 const overlays=[...document.querySelectorAll('.videoTitle,.wind,.perspective,.airspaceBar,#compass,[data-keyboard],#rescueView,.hud')]
 let viewWidth=0,viewHeight=0,overlayBoxes=[]
@@ -188,30 +183,43 @@ await new Promise(resolve=>{
   requestAnimationFrame(()=>setTimeout(resolve,0))
   setTimeout(resolve,75) // RAF is suspended when the operator opens the console in a background tab.
 })
-let renderer,ue
-if(useUE){
-  document.title='林巡 · UE5 飞行模拟台'
-  canvas.style.objectFit='cover'
-  el('resolution').parentElement.title='UE5 按实测渲染速度轮询各机位，优先传输驾驶与观看通道'
-  document.querySelector('.brand span').textContent='UE5 飞行模拟台'
-  const {connectUE}=await import('./ue-renderer.js')
-  ue=await connectUE(canvas,el('loading'))
-}else try {
-  renderer = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'})
+// Separate drawing surfaces allow switching without recreating controls, sockets or vehicles.
+let renderer,ue,ueSession,scene,birds,particles,update,buildings,visibleFrom,reflect
+let observe,threeWorld
+const idleHelicopter={state:{phase:'standby',label:'待命',water:0}}
+let helicopter=idleHelicopter,fire={active:false}
+async function prepareThree(){
+  if(threeWorld)return threeWorld.ready
+  const [three,airspace,heli,forest]=await Promise.all([
+    import('/assets/three.module.js'),import('/assets/airspace.js'),
+    import('./helicopter.js'),import('./forest.js')
+  ])
+  T=three
+  corridorMesh=airspace.corridorMesh
+  rescueBoundary=airspace.rescueBoundary
+  fireSite=forest.fireSite
+  smokeSite=forest.smokeSite
+  cameras=streams.map(()=>new T.PerspectiveCamera(wideFov,16/9,.15,5500))
+  for(const camera of cameras)camera.userData.stream=true
+  mainCamera=new T.PerspectiveCamera(57,1,.15,5500)
+  projected=new T.Vector3()
+  guideScene=new T.Scene()
+  renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
-} catch(err) {
-  el('loading').textContent='需要 WebGL 2。请开启浏览器图形加速后刷新。'
-  throw err
+  const world3d=forest.buildScene()
+  // Let the large GLBs finish downloading before the first WebGL shader compile.
+  world3d.ready=world3d.ready?.catch(err=>notice('场景模型加载失败 · '+err.message))
+  world3d.observe=createSensors(world3d)
+  world3d.helicopter=heli.createHelicopter(world3d.scene)
+  threeWorld=world3d
+  ;({scene,birds,particles,update,buildings,visibleFrom,reflect}=world3d)
+  return world3d.ready
 }
-const {scene,birds,particles,update,buildings,wildlife,ready,visibleFrom,reflect}=useUE?{}:buildScene()
-const observe=useUE?undefined:createSensors({wildlife,particles,buildings})
 const traffic=airTraffic(drones)
 const allocate=dispatcher(drones)
 const scheduleSwap=swapPlanner(drones)
-const helicopter=useUE?{state:{phase:'standby',label:'待命',water:0}}:createHelicopter(scene)
-const fire=useUE?{active:false}:particles.incident
 const rescueButton=el('rescueView')
 rescueButton.onclick=()=>{
   if(!rescueView) {
@@ -223,7 +231,6 @@ rescueButton.onclick=()=>{
   refresh()
 }
 // A separate scene uses the main camera depth buffer. No guide reaches the video encoder.
-const guideScene=useUE?null:new T.Scene()
 const guides=new Map()
 const lanes=new Map()
 const guideColors=['#37dbae','#ffb555','#6eb9ff',...colors.slice(3)]
@@ -291,7 +298,7 @@ qualityOptions(qualitySelect)
 const profile=()=>profiles[qualitySelect.selectedIndex]
 let remote=null,lastFrame=performance.now(),fpsStart=lastFrame,frames=0
 function resize() {
-  if(useUE)return
+  if(useUE||!renderer)return
   const {clientWidth:w,clientHeight:h}=canvas
   if (!w || !h) return
   const ratio=Math.min(devicePixelRatio || 1, 1.3, (remote?1080:1720)/w)
@@ -453,6 +460,8 @@ function refresh() {
 function onCommand(msg) {
   if(msg.type==='SUPERSEDED') {
     retired=true
+    ueSession?.abort()
+    pending?.abort()
     controls.destroy()
     video?.close()
     socket?.close()
@@ -598,6 +607,8 @@ canvas.onwheel=e=>{
 }
 window.addEventListener('pagehide',()=>{
   retired=true
+  ueSession?.abort()
+  pending?.abort()
   controls.destroy()
   socket?.close()
   video?.close()
@@ -753,27 +764,111 @@ function render(now) {
     scene:useUE?{smoke:false,fire:false,fire_epoch:0,tower:false,tower_angle:0,slide:false}:{smoke:particles.smoke.visible,fire:particles.fire.visible,fire_epoch:fire.active?fire.epoch:0,
       tower:buildings.tilted,tower_angle:buildings.tower.angle,slide:buildings.debris.visible}})
 }
-for (const d of drones) d.control({cmd:'AUTO_PATROL'})
-select(1)
-connect()
-videos()
-resize()
-ready?.catch(err=>notice('场景模型加载失败 · '+err.message))
+const switches=[...document.querySelectorAll('[data-engine]')]
+const loading=el('loading'),qualityHint=qualitySelect.parentElement.title
+let pending,started=false
+function showEngine(target){
+  for(const button of switches){
+    const engine=button.dataset.engine==='ue5'
+    button.setAttribute('aria-pressed',String(engine===useUE))
+    button.setAttribute('aria-busy',String(engine===target))
+  }
+}
+async function switchEngine(target){
+  if(retired)return
+  if(!pending&&started&&target===useUE)return
+  pending?.abort()
+  pending=null
+  if(started&&target===useUE){
+    if(!useUE)loading.hidden=true
+    showEngine()
+    return
+  }
+  const request=new AbortController()
+  pending=request
+  const signal=request.signal
+  showEngine(target)
+  loading.hidden=false
+  loading.textContent=target?'正在连接 UE5…':'正在构建 Three.js 场景…'
+  try{
+    if(target){
+      const {connectUE}=await import('./ue-renderer.js')
+      signal.throwIfAborted()
+      const surface=document.createElement('canvas')
+      surface.className='pixelViewport'
+      canvas.before(surface)
+      signal.addEventListener('abort',()=>surface.remove(),{once:true})
+      ue=await connectUE(surface,loading,signal)
+      signal.throwIfAborted()
+      ueSession=request
+    }else{
+      await prepareThree()
+      signal.throwIfAborted()
+      ueSession?.abort()
+      ueSession=ue=null
+      renderer.shadowMap.needsUpdate=true
+      loading.hidden=true
+    }
+  }catch(err){
+    if(signal.aborted)return
+    request.abort()
+    pending=null
+    showEngine()
+    loading.hidden=started
+    loading.textContent='渲染器启动失败，请切换引擎'
+    notice((target?'UE5':'Three.js')+' 启动失败 · '+err.message)
+    return
+  }
+  pending=null
+  useUE=target
+  canvas.style.opacity=target?'0':'1'
+  helicopter=target?idleHelicopter:threeWorld.helicopter
+  fire=target?{active:false}:particles.incident
+  observe=target?undefined:threeWorld.observe
+  rescueView=false
+  pin.hidden=true
+  document.title='林巡 · '+(target?'UE5':'Three.js')+' 飞行模拟台'
+  qualitySelect.parentElement.title=target?'UE5 优先传输驾驶与观看通道，其余机位轮询':qualityHint
+  const url=new URL(location.href)
+  if(target)url.searchParams.delete('ue')
+  if(target)url.searchParams.delete('renderer')
+  else url.searchParams.set('renderer','three')
+  history.replaceState(history.state,'',url)
+  showEngine()
+  resize()
+  frames=0
+  lastFrame=fpsStart=performance.now()
+  if(!started){
+    started=true
+    for(const d of drones)d.control({cmd:'AUTO_PATROL'})
+    select(1)
+    connect()
+    videos()
+    animate()
+  }else{
+    syncStreams(true)
+    refresh()
+  }
+}
+for(const button of switches)button.onclick=()=>{
+  button.blur()
+  switchEngine(button.dataset.engine==='ue5')
+}
+switchEngine(useUE)
 function animate() {
   requestAnimationFrame(animate)
   render(performance.now())
-  if(!useUE && !el('loading').hidden && frames) el('loading').hidden=true
 }
-animate()
 const cadence=new Worker('/machine1/cadence.js')
 cadence.onmessage=()=>{
   cadence.postMessage(0)
   const t=performance.now()
-  if (document.hidden || streams.some(s=>t+2>=s.due)) render(t)
+  if (started && (document.hidden || streams.some(s=>t+2>=s.due))) render(t)
 }
 
 // Side-by-side test captures use the same world, camera optics and particle materials as flight.
-if(!useUE)window.collectSamples=(suite='forest',alternate=false)=>{
+window.collectSamples=(suite='forest',alternate=false)=>{
+  if(useUE||!started)throw Error('请先切换到 Three.js')
   const cam=cameras[0].clone()
   lens(cam,wideFov)
   const {smoke,fire,mist}=particles
