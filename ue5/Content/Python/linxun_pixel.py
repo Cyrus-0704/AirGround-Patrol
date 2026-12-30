@@ -3,6 +3,7 @@ import os,json,time,traceback
 import unreal as u
 from linxun_web import Handler,ROOT,validate
 from linxun_aux import Aux
+from linxun_pose import PoseBuffer
 
 class PoseHandler(Handler):
     def do_GET(self):
@@ -37,6 +38,7 @@ class PixelRenderer:
         self.server.latest=self.server.aux_sample=None
         self.server.RequestHandlerClass=PoseHandler
         self.last=self.last_aux=self.hidden_id=0
+        self.buffer=PoseBuffer()
         self.hidden=[]
         self.camera=f.cam.get_component_by_class(u.CameraComponent)
         for actor in f.cam.get_attached_actors(reset_array=True,recursively_include_attached_actors=True):
@@ -69,13 +71,19 @@ class PixelRenderer:
             u.SystemLibrary.execute_console_command(self.flight.world,'quit')
             return
         sample=self.server.latest
-        if not sample or sample[0]==self.last:return
-        self.last,pkt=sample
+        now=time.monotonic()
+        if not sample or now-sample[0]>.2:return
+        if sample[0]!=self.last:
+            self.last=sample[0]
+            self.buffer.push(*sample)
+        stamp,pkt,cut=self.buffer.read(now)
         f=self.flight
         f.id=pkt['selected']
-        f.feed.packet=sample
+        f.feed.packet=(stamp,pkt)
         f.step(dt)
         self.main_view(pkt['views'][0])
+        if cut:
+            u.GameplayStatics.get_player_camera_manager(f.world,0).set_game_camera_cut_this_frame()
         aux=self.server.aux_sample
         if self.aux and aux and self.last_aux<aux[0]<=self.last:
             self.last_aux,data=aux

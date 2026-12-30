@@ -150,21 +150,22 @@ class Flight:
             a.set_actor_location_and_rotation(V(*[v*100 for v in p[:3]]),R(-p[3],p[4],p[5]),False,True)
         p=pkt['poses'][self.id-1]
         x,y,z,roll,pitch,yaw,tilt,pan,mode,battery,alt,speed=p
-        rover=self.id>26
-        if self.view==1:
-            angle=math.radians(yaw)
-            h=1.28 if rover else -.52
-            loc=V(100*(x+math.cos(angle)*(.89 if rover else 1.96)),100*(y+math.sin(angle)*(.89 if rover else 1.96)),100*(z+h))
-            rot=R(0,tilt,yaw+pan)
-        elif self.view==2:
-            loc=V(x*100,(y+48)*100,(z+165)*100);rot=R(0,-74,-90)
-        else:
-            dist=5 if rover else 12
-            angle=math.radians(yaw)
-            eye=max(z+(2.65 if rover else 3.65),pkt.get('floor',-100)+2)
-            loc=V((x-dist*math.cos(angle))*100,(y-dist*math.sin(angle))*100,eye*100)
-            rot=R(0,-math.degrees(math.atan2(eye-z-(.8 if rover else 0),dist))+8.5,yaw)
-        self.cam.set_actor_location_and_rotation(loc,rot,False,True)
+        if '-LinxunPixel' not in CMD:
+            rover=self.id>26
+            if self.view==1:
+                angle=math.radians(yaw)
+                h=1.28 if rover else -.52
+                loc=V(100*(x+math.cos(angle)*(.89 if rover else 1.96)),100*(y+math.sin(angle)*(.89 if rover else 1.96)),100*(z+h))
+                rot=R(0,tilt,yaw+pan)
+            elif self.view==2:
+                loc=V(x*100,(y+48)*100,(z+165)*100);rot=R(0,-74,-90)
+            else:
+                dist=5 if rover else 12
+                angle=math.radians(yaw)
+                eye=max(z+(2.65 if rover else 3.65),pkt.get('floor',-100)+2)
+                loc=V((x-dist*math.cos(angle))*100,(y-dist*math.sin(angle))*100,eye*100)
+                rot=R(0,-math.degrees(math.atan2(eye-z-(.8 if rover else 0),dist))+8.5,yaw)
+            self.cam.set_actor_location_and_rotation(loc,rot,False,True)
         preset=pkt['preset']
         if preset!=self.last_weather:
             self.last_weather=preset
