@@ -672,7 +672,7 @@ function render(now) {
   allocate(now*.001)
   if(useUE){
     const id=selected,mode=view
-    ue.draw({now,drones,selected,view,orbit,preset:weather.preset,streams,active:mainStream,scope,
+    ue.draw({now,drones,selected,view,orbit,weather,streams,active:mainStream,scope,
       current:()=>!retired&&id===selected&&mode===view})
     if(now>=nextInstruments){refreshInstruments(selectedDrone().state);nextInstruments=now+40}
   }else{

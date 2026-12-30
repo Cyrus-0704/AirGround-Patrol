@@ -1,3 +1,4 @@
+import {drawStorm} from './ue-rain.js'
 import {height,waterLevel,patrolHeight} from '../assets/terrain.js'
 import {mapTrees} from './ground-path.js'
 import {viewHeading} from './instruments.js'
@@ -75,7 +76,7 @@ export async function connectUE(canvas,loading){
   let busy=false,next=0,count=0,turn=0
   return {
     frames(){const n=count;count=0;return n},
-    async draw({now,drones,selected,view,orbit,preset,streams,active,scope,current}){
+    async draw({now,drones,selected,view,orbit,weather,streams,active,scope,current}){
       if(busy||now<next)return
       busy=true
       const images=[],encoded=[]
@@ -95,7 +96,7 @@ export async function connectUE(canvas,loading){
         const views=[camera,...jobs.map(({t,state})=>onboard(state,t.canvas.width))]
         const poses=drones.map(({state:p})=>[p.x,p.z,p.y,p.roll,p.pitch,p.yaw-90,p.cameraPitch??-p.gimbal,p.pan,p.mode,p.battery,p.altitude,p.speed])
         const res=await fetch(url+'/render',{...options,method:'POST',signal:AbortSignal.timeout(4000),
-          body:JSON.stringify({selected,views,poses,preset})})
+          body:JSON.stringify({selected,views,poses,preset:weather.preset})})
         if(!res.ok)throw Error('UE5 HTTP '+res.status)
         const buf=await res.arrayBuffer(),data=new DataView(buf)
         let offset=0
@@ -110,6 +111,7 @@ export async function connectUE(canvas,loading){
           const h=width*9/16
           if(canvas.width!==width||canvas.height!==h){canvas.width=width;canvas.height=h}
           ctx.drawImage(images[0],0,0)
+          drawStorm(ctx,camera,weather,now)
           if(view!=='first')guides(ctx,camera,drones,scope,selected)
           loading.hidden=true
           count++
@@ -117,7 +119,11 @@ export async function connectUE(canvas,loading){
         jobs.forEach(({t,gen,state},i)=>{
           if(!t.ready||gen!==t.generation)return
           const fps=active(t.id)?t.fps:1
-          t.draw(images[i+1],state,performance.now(),fps,encoded[i+1])
+          if(weather.preset==='rain'){
+            t.context.drawImage(images[i+1],0,0)
+            drawStorm(t.context,views[i+1],weather,now)
+            t.draw(t.canvas,state,performance.now(),fps)
+          }else t.draw(images[i+1],state,performance.now(),fps,encoded[i+1])
           t.due=now+1000/fps
         })
       }catch(e){
@@ -163,13 +169,14 @@ function pixelRenderer(canvas,loading){
     if(crop.width!==w||crop.height!==h){crop.width=w;crop.height=h}
     const height=video.displayHeight??video.videoHeight,y=height*16/736
     ctx.drawImage(video,0,y,video.displayWidth??video.videoWidth,height-y,0,0,w,h)
+    drawStorm(ctx,job.camera,job.weather,start)
     t.draw(crop,state,now,job.fps)
   }
   const closeFleet=receive('Fleet',fleet,deliver,msg=>console.warn('UE5 Fleet',msg))
   window.addEventListener('pagehide',()=>{closing=true;closeMain();closeFleet();jobs.clear()},{once:true})
   return {
     frames(){const n=count;count=0;return n},
-    async draw({now,drones,selected,view,orbit,preset,streams,active,scope}){
+    async draw({now,drones,selected,view,orbit,weather,streams,active,scope}){
       if(document.hidden&&fleet.currentTime!==lastFrame){lastFrame=fleet.currentTime;deliver(fleet)}
       if(closing||busy||now<next)return
       const s=drones[selected-1].state
@@ -177,6 +184,7 @@ function pixelRenderer(canvas,loading){
       if(!document.hidden&&now-lastOverlay>25){
         lastOverlay=now
         overlay.clearRect(0,0,1920,1080)
+        drawStorm(overlay,camera,weather,now)
         if(view!=='first')guides(overlay,camera,drones,scope,selected)
       }
       const views=[camera]
@@ -191,9 +199,10 @@ function pixelRenderer(canvas,loading){
         const t=first&&!pilot&&!first.capture&&background&&++turn%3===0?background:first
         if(t){
           const state={...drones[t.id-1].state},fps=active(t.id)?t.fps:1
-          jobs.set(seq,{t,state,gen:t.generation,start:now,fps})
+          const lens=onboard(state,t.canvas.width)
+          jobs.set(seq,{t,state,gen:t.generation,start:now,fps,weather,camera:lens})
           if(jobs.size>90)jobs.delete(jobs.keys().next().value)
-          views.push(onboard(state,t.canvas.width))
+          views.push(lens)
           t.pixelDue=now+(pilot&&!t.driving?5000:1000/fps)
           nextAux=now+(pilot?30:37)
         }
@@ -203,7 +212,7 @@ function pixelRenderer(canvas,loading){
       next=now+14
       try{
         const r=await fetch(url+'/state',{...options,method:'POST',signal:AbortSignal.timeout(1000),
-          body:JSON.stringify({selected,views,poses,preset,seq})})
+          body:JSON.stringify({selected,views,poses,preset:weather.preset,seq})})
         if(!r.ok)throw Error('HTTP '+r.status)
         poseError=false
       }catch{
