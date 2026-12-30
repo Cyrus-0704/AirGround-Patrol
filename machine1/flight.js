@@ -301,7 +301,7 @@ function drawGuide() {
 const qualitySelect=el('resolution')
 qualityOptions(qualitySelect)
 const profile=()=>profiles[qualitySelect.selectedIndex]
-let remote=null,lastFrame=performance.now(),fpsStart=lastFrame,frames=0
+let remote=null,requestedView=null,lastFrame=performance.now(),fpsStart=lastFrame,frames=0
 function resize() {
   if(useUE||!renderer)return
   const {clientWidth:w,clientHeight:h}=canvas
@@ -326,7 +326,8 @@ function syncStreams(reschedule=false) {
   for(const s of streams) {
     const active=mainStream(s.id)
     // Only the channels being watched get the full capture surface and encoder.
-    const {width,height,fps}=active?profile():profiles[0]
+    const {width,height,fps:limit}=active?profile():profiles[0]
+    const fps=remote && !useUE ? Math.min(limit,30) : limit
     const changed=s.canvas.width!==width || s.fps!==fps
     if(changed) s.configure(width,height,fps).catch(err=>notice('图传初始化失败 · '+err.message))
     s.driving=remote?.id===s.id
@@ -338,22 +339,32 @@ function syncStreams(reschedule=false) {
   }
   showCodec()
 }
+// A confirmed lease survives lost PILOT_VIEW heartbeats and older gateways.
+// This only prioritizes video. It cannot grant or renew control.
+function reconcilePilot(){
+  const owner=status.gateway?(status.owners?.indexOf('remote')??-1)+1:0
+  const id=owner || requestedView?.id || 0
+  if(id===(remote?.id??0))return false
+  remote=id?{id}:null
+  resize()
+  syncStreams(true)
+  return true
+}
 function pilotView(id,quality='off') {
   const now=performance.now()
+  let changed=false
   if(quality==='off') {
-    if(!remote) return
-    remote=null
+    requestedView=null
   } else {
     if(!ids.includes(id)) return
     // Heartbeats only renew priority. They must not undo a local quality change.
     if(quality==='current') quality=qualitySelect.value
     if(!profiles.some(p=>p.key===quality)) return
-    if(remote?.id===id && quality===qualitySelect.value) {remote.expiry=now+5000;return}
+    changed=quality!==qualitySelect.value
     qualitySelect.value=quality
-    remote={id,expiry:now+5000}
+    requestedView={id,expiry:now+5000}
   }
-  resize()
-  syncStreams(true)
+  if(!reconcilePilot()&&changed){resize();syncStreams(true)}
 }
 qualitySelect.onchange=()=>{
   resize()
@@ -477,9 +488,9 @@ function onCommand(msg) {
     status=msg
     if(!status.gateway) {
       watched=0
-      if(remote) pilotView(0)
+      requestedView=null
     }
-    syncStreams()
+    if(!reconcilePilot())syncStreams()
     for(const d of drones) {
       d.confirmOwner(status.owners?.[d.id-1],status.leases?.[d.id-1])
     }
@@ -546,9 +557,10 @@ function connect() {
   socket.onmessage=event=>onCommand(JSON.parse(event.data))
   socket.onclose=()=>{
     watched=0
-    if(remote)pilotView(0)
+    requestedView=null
     drones.forEach(d=>{if(d.lease!=null) d.stop()})
     status={}
+    reconcilePilot()
     controls.update(status)
     if(!retired) setTimeout(connect,1000)
   }
@@ -670,7 +682,7 @@ function fireView(dt) {
 let nextShadow=0, nextTelemetry=0, nextInstruments=0
 function render(now) {
   if (retired || now-lastFrame < 9) return
-  if(remote && now>=remote.expiry)pilotView(0)
+  if(requestedView && now>=requestedView.expiry)pilotView(0)
   // In high-rate mode avoid painting a redundant preview just before the
   // cameras are due. RAF and worker wake-ups share the same capture deadline.
   if (!useUE && (remote && now-lastFrame<67 || !remote && profile().fps>=60) &&

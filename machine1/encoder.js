@@ -11,6 +11,7 @@ export class CameraStream {
     this.changed = changed
     this.pending = new Map()
     this.serial = 0
+    this.lastPosted = 0
     this.force = true
     this.capture = false
     this.keyframeAt = -Infinity
@@ -47,6 +48,13 @@ export class CameraStream {
           const meta = this.pending.get(chunk.timestamp)
           this.pending.delete(chunk.timestamp)
           if (!meta || gen !== this.generation) return
+          // Realtime encoders may silently skip inputs. A gap would make the
+          // gateway discard subsequent deltas until the next independent IDR.
+          for (const [stamp,older] of this.pending) {
+            if (stamp>=chunk.timestamp) break
+            if (older.capture) this.capture=true
+            this.pending.delete(stamp)
+          }
           const payload = new Uint8Array(chunk.byteLength)
           chunk.copyTo(payload)
           meta.keyframe = chunk.type === 'key'
@@ -85,7 +93,8 @@ export class CameraStream {
 
   post(meta, payload) {
     const socket = this.getSocket()
-    if (socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > (this.driving?175000:512000)) {
+    if ((!meta.keyframe && meta.frame_id!==this.lastPosted+1) ||
+        socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > (this.driving?175000:512000)) {
       this.force = true
       if (meta.capture) this.capture = true
       return
@@ -97,6 +106,7 @@ export class CameraStream {
     packet.set(head, 4)
     packet.set(payload, 4 + head.length)
     socket.send(packet)
+    this.lastPosted=meta.frame_id
     this.lastSent=performance.now()
     ++this.sent
   }
@@ -126,7 +136,7 @@ export class CameraStream {
       meta.capture = true
       this.capture = false
     }
-    const keyFrame = this.force || meta.capture === true || now - this.keyframeAt >= 980
+    const keyFrame = this.force || meta.capture === true || now - this.keyframeAt >= (this.driving?350:980)
     this.force = false
     if (keyFrame) this.keyframeAt = now
     if (this.fallback) {
