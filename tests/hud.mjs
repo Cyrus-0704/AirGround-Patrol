@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {attitude,bankDegrees} from '../machine3/frontend/hud.js'
-import {Drone} from '../machine1/drone.js'
+import {attitude,bankDegrees} from '../gateway/frontend/hud.js'
+import {Drone} from '../flight/drone.js'
 
 // Record the actual canvas transform on both pitch bars, the roll pointer and text.
 function check(pitch,roll,sign) {

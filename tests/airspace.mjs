@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {assertPaired} from './paired.js'
-import {Drone} from '../machine1/drone.js'
+import {Drone} from '../flight/drone.js'
 import {insideRescue,patrolHeight,rescueZone,routes,world} from '../assets/terrain.js'
 import {UAV_COUNT,rescueIds,missions} from '../assets/fleet.js'
 import {weatherState} from '../assets/weather.js'

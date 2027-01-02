@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {Drone} from '../machine1/drone.js'
-import {viewHeading,moveOrbit} from '../machine1/instruments.js'
+import {Drone} from '../flight/drone.js'
+import {viewHeading,moveOrbit} from '../flight/instruments.js'
 import {XboxPilot, readSticks} from '../assets/gamepad.js'
 import {RouteSelection} from '../assets/route-layers.js'
 import {base,routes,height} from '../assets/terrain.js'

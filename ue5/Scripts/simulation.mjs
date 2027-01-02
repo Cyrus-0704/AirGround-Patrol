@@ -1,14 +1,14 @@
 /** Local flight dynamics worker. One JSON input tick -> one complete pose snapshot. */
 import {manualTick} from './controls.mjs'
 
-import {Drone} from '../../machine1/drone.js'
-import {Rover} from '../../machine1/rover.js'
-import {airTraffic} from '../../machine1/traffic.js'
-import {swapPlanner,dispatcher} from '../../machine1/patrol.js'
+import {Drone} from '../../flight/drone.js'
+import {Rover} from '../../flight/rover.js'
+import {airTraffic} from '../../flight/traffic.js'
+import {swapPlanner,dispatcher} from '../../flight/patrol.js'
 import {ids,isGround} from '../../assets/fleet.js'
 import {weatherState} from '../../assets/weather.js'
 import {surfaceHeight} from '../../assets/terrain.js'
-import {mapTrees} from '../../machine1/ground-path.js'
+import {mapTrees} from '../../flight/ground-path.js'
 import {readFileSync} from 'node:fs'
 const cells=JSON.parse(readFileSync(new URL('../Content/Python/trunks.json',import.meta.url),'utf8'))
 mapTrees(cells.map(([x,z,array])=>({mesh:{geometry:{boundingSphere:{center:{x,z}},attributes:{tree:{array}}}}})))

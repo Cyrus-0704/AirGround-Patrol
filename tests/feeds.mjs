@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {createFeeds} from '../machine3/frontend/feeds.js'
+import {createFeeds} from '../gateway/frontend/feeds.js'
 import {ids,UAV_COUNT,isGround,vehicleName} from '../assets/fleet.js'
 assert.equal(ids.length,31)
 assert.equal(UAV_COUNT,26)

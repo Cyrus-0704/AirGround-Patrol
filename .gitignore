@@ -12,3 +12,8 @@ __pycache__/
 /docs/screens/
 /tests/samples/
 /tests/holdout/
+
+# Optional legacy exports from Blender
+/assets/nature/aircraft.glb
+/assets/nature/firs.png
+/assets/nature/grass.png

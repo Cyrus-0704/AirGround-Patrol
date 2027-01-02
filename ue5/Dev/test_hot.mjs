@@ -7,7 +7,7 @@ import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 const dir=mkdtempSync(join(tmpdir(),'linxun-test-'))
-for(const d of ['machine1','assets','ue5/Dev','ue5/Scripts'])mkdirSync(join(dir,d),{recursive:true})
+for(const d of ['flight','assets','ue5/Dev','ue5/Scripts'])mkdirSync(join(dir,d),{recursive:true})
 const main=join(dir,'ue5/Dev/hot.mjs'),file=join(dir,'ue5/Scripts/simulation.mjs')
 const source="export {createSimulation} from "+JSON.stringify(new URL('../Scripts/simulation.mjs',import.meta.url).href)
 copyFileSync(new URL('hot.mjs',import.meta.url),main)

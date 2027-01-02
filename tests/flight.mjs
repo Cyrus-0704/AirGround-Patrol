@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { Drone } from '../machine1/drone.js'
+import { Drone } from '../flight/drone.js'
 import { height, routes, halfExtent } from '../assets/terrain.js'
 
 const rounded = n => Math.round(n * 100)/100

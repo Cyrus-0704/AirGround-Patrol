@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {lightningClock,drawLightning,thunderDelay} from '../machine1/thunder.js'
+import {lightningClock,drawLightning,thunderDelay} from '../flight/thunder.js'
 const camera=[0,0,100,0,-12,0,80,1280,0]
 const sounds=[],storm=lightningClock(()=>0,d=>sounds.push(d),()=>.5)
 const rain={preset:'rain'}

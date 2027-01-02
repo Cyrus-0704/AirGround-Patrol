@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Drone} from '../machine1/drone.js'
+import {Drone} from '../flight/drone.js'
 import {weatherState, sampleWind} from '../assets/weather.js'
 import {routes,waterLevel,riverX} from '../assets/terrain.js'
 

@@ -882,7 +882,7 @@ function animate() {
   requestAnimationFrame(animate)
   render(performance.now())
 }
-const cadence=new Worker('/machine1/cadence.js')
+const cadence=new Worker('/flight/cadence.js')
 cadence.onmessage=()=>{
   cadence.postMessage(0)
   const t=performance.now()

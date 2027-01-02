@@ -19,12 +19,12 @@ else
 endif
 ifneq (,$(filter all flight gateway,$(ROLE)))
   CPPFLAGS += -DWITH_WEB
-  SOURCES += common/web.c machine1/transcode.c
+  SOURCES += common/web.c flight/transcode.c
   LDLIBS += -lcivetweb
 endif
 ifneq (,$(filter all compute,$(ROLE)))
   CPPFLAGS += -DWITH_COMPUTE
-  SOURCES += machine2/compute.c machine2/inference/client.c $(wildcard machine2/gpu_simulator/*.c)
+  SOURCES += compute/compute.c compute/inference/client.c $(wildcard compute/gpu_simulator/*.c)
   LDLIBS += -l:libcurl.so.4
 endif
 ifneq (,$(filter all flight,$(ROLE)))

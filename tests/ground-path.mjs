@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {clear,driveable,gradeAt,groundPath,mapTrees} from '../machine1/ground-path.js'
+import {clear,driveable,gradeAt,groundPath,mapTrees} from '../flight/ground-path.js'
 import {riverX,surfaceHeight} from '../assets/terrain.js'
-import {Rover} from '../machine1/rover.js'
+import {Rover} from '../flight/rover.js'
 import {roverStations} from '../assets/fleet.js'
 import {weatherState} from '../assets/weather.js'
 

@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #ifdef WITH_COMPUTE
-#include "machine2/gpu_simulator/sim.h"
+#include "compute/gpu_simulator/sim.h"
 #endif
 
 enum Role role;

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Rover} from '../machine1/rover.js'
+import {Rover} from '../flight/rover.js'
 import {ids,missions,vehicleName} from '../assets/fleet.js'
 import {world,surfaceHeight as height} from '../assets/terrain.js'
 import {routeHint} from '../assets/route-layers.js'
-import {createSensors,sight} from '../machine1/sensors.js'
+import {createSensors,sight} from '../flight/sensors.js'
 
 assert.equal(ids.length,31)
 assert.equal(world.routes.length,31)

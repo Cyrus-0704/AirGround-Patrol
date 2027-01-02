@@ -9,7 +9,7 @@ from onnx import helper,numpy_helper
 from sklearn.linear_model import LogisticRegression
 
 root=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(root/'machine2/inference'))
+sys.path.insert(0,str(root/'compute/inference'))
 from screen import THRESHOLD, MOBILE, tensor
 # ONNX's native Windows shape inference needs a local ASCII relative path.
 os.chdir(root)

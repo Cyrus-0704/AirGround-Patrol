@@ -7,7 +7,7 @@ import json
 import sys
 
 root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root/'machine2/benchmark'))
+sys.path.insert(0, str(root/'compute/benchmark'))
 from benchmark import MISSIONS, infer
 
 def evaluate(entry):

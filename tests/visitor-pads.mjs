@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {stations,homeFor,nearestStation,occupied,stationLabel} from '../assets/stations.js'
 import {world,height,targetLabel} from '../assets/terrain.js'
 import {UAV_COUNT} from '../assets/fleet.js'
-import {Drone} from '../machine1/drone.js'
-import {swapPlanner} from '../machine1/patrol.js'
-import {airTraffic} from '../machine1/traffic.js'
+import {Drone} from '../flight/drone.js'
+import {swapPlanner} from '../flight/patrol.js'
+import {airTraffic} from '../flight/traffic.js'
 import {weatherState} from '../assets/weather.js'
 
 const expected=[[1,2,3,15,17,25],[4],[12,16,18,24],[5,6,14,21,22],[19,20],[7,23],[13,26],[9],[8,10,11]]

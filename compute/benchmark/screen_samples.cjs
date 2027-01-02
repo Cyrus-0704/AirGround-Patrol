@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'../..'),folder=path.join(root,'.work/screen31
 const classes=['wild_boar','cow','sheep','deer','tiger','bear','person','forest','power','slide','empty']
 const renderModule=`
 import * as T from '/assets/three.module.js'
-import {buildScene} from './forest.js'
+import {buildScene} from '/flight/forest.js'
 import {forestSite,towers,slideSite,height,surfaceHeight} from '/assets/terrain.js'
 import {weatherState} from '/assets/weather.js'
 let seed=18035+Math.floor(Number(location.search.slice(1))/40)*2309
@@ -63,11 +63,11 @@ window.renderReady=true
 `
 const server=http.createServer((req,res)=>{
   const p=req.url.split('?')[0]
-  if(p==='/')return res.setHeader('Content-Type','text/html').end('<script type="module" src="/machine1/sample.js"></script>')
+  if(p==='/')return res.setHeader('Content-Type','text/html').end('<script type="module" src="/flight/sample.js"></script>')
   const file=path.resolve(root,'.'+p)
-  if(!/^\/(assets|machine1)\//.test(p)||!file.startsWith(root+path.sep)||p.includes('..'))return res.writeHead(404).end()
+  if(!/^\/(assets|flight)\//.test(p)||!file.startsWith(root+path.sep)||p.includes('..'))return res.writeHead(404).end()
   res.setHeader('Content-Type',({js:'text/javascript',png:'image/png',jpg:'image/jpeg',glb:'model/gltf-binary'})[p.split('.').pop()]||'application/octet-stream')
-  if(p==='/machine1/sample.js')return res.end(renderModule)
+  if(p==='/flight/sample.js')return res.end(renderModule)
   if(!fs.existsSync(file))return res.writeHead(404).end()
   fs.createReadStream(file).pipe(res)
 })

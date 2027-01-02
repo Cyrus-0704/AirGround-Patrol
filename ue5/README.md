@@ -20,11 +20,11 @@
 
 切到 Three.js 后网页断开 Pixel Streaming，后台 UE5 进程仍保留。需要释放内存时运行 `ue5\Web.cmd stop`，切回前用 `ue5\Web.cmd` 启动。动态火情、消防直升机、杆塔故障、泥石流、动物和人员事件仍仅在 Three.js 下运行。
 
-![UE 实机截图](Patrol.png)
+![UE 实机截图](../docs/images/Patrol.png)
 
 ## 运行
 
-在 Windows 上双击 **Start.cmd**。默认寻找 D 盘 workspace 下的 ue5\UE_5.9，也可以设置环境变量 UE_ROOT 指向包含 Engine 的引擎根目录。保留本项目上级目录中的 machine1 和 assets，安装 Node.js 22.12 以上版本，本机已用 24.15 测试。自动起飞后点击窗口使其获得键盘焦点。关闭窗口即可退出。首次加载要编译着色器。
+在 Windows 上双击 **Start.cmd**。默认寻找 D 盘 workspace 下的 ue5\UE_5.9，也可以设置环境变量 UE_ROOT 指向包含 Engine 的引擎根目录。保留本项目上级目录中的 flight 和 assets，安装 Node.js 22.12 以上版本，本机已用 24.15 测试。自动起飞后点击窗口使其获得键盘焦点。关闭窗口即可退出。首次加载要编译着色器。
 
 | 操作 | 按键 |
 | --- | --- |

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {scatter,walker} from '../machine1/movement.js'
+import {scatter,walker} from '../flight/movement.js'
 import {waterDistance} from '../assets/terrain.js'
 import {stations} from '../assets/stations.js'
 import {roverStations} from '../assets/fleet.js'

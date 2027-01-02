@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Drone} from '../machine1/drone.js'
+import {Drone} from '../flight/drone.js'
 import {weatherState} from '../assets/weather.js'
 
 // Same position, nose north, 12 s of full forward input, then eight seconds of braking.

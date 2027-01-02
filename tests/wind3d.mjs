@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {weatherState,sampleWind,windLabel} from '../assets/weather.js'
-import {Drone} from '../machine1/drone.js'
-import {Rover} from '../machine1/rover.js'
+import {Drone} from '../flight/drone.js'
+import {Rover} from '../flight/rover.js'
 import {surfaceHeight as height} from '../assets/terrain.js'
 
 const storm=weatherState('gust',13,90), thunder=weatherState('rain')

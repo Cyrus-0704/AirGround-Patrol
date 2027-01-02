@@ -16,7 +16,7 @@ available=""
 if [[ -x ./patrol ]]; then available=$(./patrol --roles 2>/dev/null || true); fi
 if [[ "$available" != "flight compute gateway" && "$available" != "$target" ]]; then
     bash scripts/build.sh ROLE="$target"
-elif [[ -n $(find common machine1 machine2 -type f \( -name "*.c" -o -name "*.h" \) -newer patrol -print -quit) || main.c -nt patrol || Makefile -nt patrol ]]; then
+elif [[ -n $(find common flight compute -type f \( -name "*.c" -o -name "*.h" \) -newer patrol -print -quit) || main.c -nt patrol || Makefile -nt patrol ]]; then
     # Refresh an older distribution on its next launch, keeping all installed roles.
     if [[ "$available" == "flight compute gateway" ]]; then target=all; fi
     bash scripts/build.sh ROLE="$target"
@@ -59,7 +59,7 @@ fi
 if [[ -z ${PATROL_SCREEN_API:-} ]]; then
     py=.deps/vllm/bin/python
     [[ -x "$py" ]] || py=python3
-    coproc SCREEN { exec env PYTHONPATH="$PWD/.deps/screen" "$py" -B machine2/inference/screen.py 2>.work/screen.log; }
+    coproc SCREEN { exec env PYTHONPATH="$PWD/.deps/screen" "$py" -B compute/inference/screen.py 2>.work/screen.log; }
     screen_pid=$SCREEN_PID
     screen_fd=${SCREEN[0]}
     children+=("$screen_pid")

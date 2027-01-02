@@ -1,5 +1,5 @@
 import {height,waterLevel} from '../../assets/terrain.js'
-import {Drone} from '../../machine1/drone.js'
+import {Drone} from '../../flight/drone.js'
 import {weatherState} from '../../assets/weather.js'
 import {manualTick} from './controls.mjs'
 import assert from 'node:assert/strict'

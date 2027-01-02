@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {drawStorm} from '../machine1/ue-rain.js'
+import {drawStorm} from '../flight/ue-rain.js'
 import {weatherState} from '../assets/weather.js'
 
 function render(preset,time,yaw,width,pitch=-35){

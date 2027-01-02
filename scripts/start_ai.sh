@@ -27,11 +27,11 @@ case "${1:-vllm}" in
             --enforce-eager --gpu-memory-utilization 0.62 --kv-cache-memory-bytes 536870912 --skip-mm-profiling
         ;;
     transformers)
-        exec python3 -B machine2/inference/model.py
+        exec python3 -B compute/inference/model.py
         ;;
     windows)
         : "${PATROL_WIN_PY:?设置 PATROL_WIN_PY 为 WSL 可访问的 Windows Python 路径}"
-        exec python3 -B machine2/inference/server.py "$PATROL_WIN_PY"
+        exec python3 -B compute/inference/server.py "$PATROL_WIN_PY"
         ;;
     *) echo "用法: bash scripts/start_ai.sh [vllm|transformers|windows]" >&2; exit 2 ;;
 esac

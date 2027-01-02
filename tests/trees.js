@@ -2,7 +2,7 @@
 // instanced shader and texture. A fixed orthographic camera distance isolates elevation.
 (async () => {
   const T=await import('/assets/three.module.js')
-  const {canopyMaterial}=await import('/machine1/landscape.js?tree-check='+Date.now())
+  const {canopyMaterial}=await import('/flight/landscape.js?tree-check='+Date.now())
   const shader=canopyMaterial({
     wind:{value:new T.Vector2()},clock:{value:0},daylight:{value:1},
     air:{value:new T.Color()},density:{value:0}

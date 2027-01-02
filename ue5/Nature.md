@@ -1,6 +1,6 @@
 # 林巡山谷场景素材
 
-[原版巡航截图](BeforeNature.png) · [新版巡航截图](Patrol.png) · [起降场截图](Apron.png)
+[原版巡航截图](../docs/images/BeforeNature.png) · [新版巡航截图](../docs/images/Patrol.png) · [起降场截图](../docs/images/Apron.png)
 
 ## 来源
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {CameraStream} from '../machine1/encoder.js'
+import {CameraStream} from '../flight/encoder.js'
 
 globalThis.WebSocket={OPEN:1}
 const sent=[],socket={readyState:1,bufferedAmount:0,send(b){

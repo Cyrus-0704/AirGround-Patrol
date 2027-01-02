@@ -3,11 +3,11 @@
 import {height,waterDistance,rescueZone,towers} from '../assets/terrain.js'
 import {weatherState} from '../assets/weather.js'
 import {ids,UAV_COUNT} from '../assets/fleet.js'
-import {Drone} from '../machine1/drone.js'
-import {Rover} from '../machine1/rover.js'
-import {sight} from '../machine1/sensors.js'
-import {airTraffic} from '../machine1/traffic.js'
-import {swapPlanner} from '../machine1/patrol.js'
+import {Drone} from '../flight/drone.js'
+import {Rover} from '../flight/rover.js'
+import {sight} from '../flight/sensors.js'
+import {airTraffic} from '../flight/traffic.js'
+import {swapPlanner} from '../flight/patrol.js'
 import assert from 'node:assert/strict'
 let seed=724
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

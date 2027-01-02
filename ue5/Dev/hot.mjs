@@ -75,7 +75,7 @@ if(!isMainThread){
  }
  const paths={
   'Scripts/':['simulation.mjs','controls.mjs'],
-  '../machine1/':['drone.js','rover.js','traffic.js','patrol.js','navigation.js','ground-path.js'],
+  '../flight/':['drone.js','rover.js','traffic.js','patrol.js','navigation.js','ground-path.js'],
   '../assets/':['weather.js','stations.js','terrain.js','corridor.js','fleet.js'],
   'Saved/LinxunDev/':['reload.flag']
  }

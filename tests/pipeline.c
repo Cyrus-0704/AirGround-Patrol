@@ -1,5 +1,5 @@
-/* cc -O2 tests/pipeline.c machine2/gpu_simulator/engine.c -o .work/pipeline-test */
-#include "../machine2/gpu_simulator/engine.h"
+/* cc -O2 tests/pipeline.c compute/gpu_simulator/engine.c -o .work/pipeline-test */
+#include "../compute/gpu_simulator/engine.h"
 
 #include <assert.h>
 #include <stdio.h>

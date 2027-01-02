@@ -16,10 +16,10 @@ typedef struct {
 
 static int file_request(struct mg_connection *c, void *unused) {
     (void)unused;
-    const char *folder = role == FLIGHT ? "/machine1/" : "/machine3/frontend/";
+    const char *folder = role == FLIGHT ? "/flight/" : "/gateway/frontend/";
     const char *path = mg_get_request_info(c)->local_uri;
     if (!strcmp(path, "/")) {
-        mg_send_file(c, role == FLIGHT ? "machine1/index.html" : "machine3/frontend/index.html");
+        mg_send_file(c, role == FLIGHT ? "flight/index.html" : "gateway/frontend/index.html");
     } else if ((!strncmp(path, folder, strlen(folder)) || !strncmp(path, "/assets/", 8))
                && !strstr(path, "..") && !strchr(path,'\\') && !access(path+1,R_OK)) {
         mg_send_file(c, path+1);

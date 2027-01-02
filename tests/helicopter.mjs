@@ -3,7 +3,7 @@ import {Scene} from '../assets/three.module.js'
 import {weatherState} from '../assets/weather.js'
 import {height,base,forestSite,roadX} from '../assets/terrain.js'
 import {stations} from '../assets/stations.js'
-import {createHelicopter} from '../machine1/helicopter.js'
+import {createHelicopter} from '../flight/helicopter.js'
 
 const scene=new Scene()
 const {state:s,root,dispatch,update}=createHelicopter(scene)

@@ -5,11 +5,11 @@ import {GLTFLoader} from '../../assets/GLTFLoader.js'
 import {world,height,surfaceHeight as ground,waterDistance,waterLevel,roadX,towerX,towers,villages,clearing,laneX,gridYard,debrisDepth,slideZ,forestSite} from '../../assets/terrain.js'
 import {ids,isGround,vehicleName} from '../../assets/fleet.js'
 import {weatherState} from '../../assets/weather.js'
-import {Drone} from '../../machine1/drone.js'
-import {Rover} from '../../machine1/rover.js'
-import {airTraffic} from '../../machine1/traffic.js'
-import {swapPlanner,dispatcher} from '../../machine1/patrol.js'
-import {mapTrees} from '../../machine1/ground-path.js'
+import {Drone} from '../../flight/drone.js'
+import {Rover} from '../../flight/rover.js'
+import {airTraffic} from '../../flight/traffic.js'
+import {swapPlanner,dispatcher} from '../../flight/patrol.js'
+import {mapTrees} from '../../flight/ground-path.js'
 const out=fileURLToPath(new URL('../BuildData/',import.meta.url))
 fs.mkdirSync(out,{recursive:true})
 let seed=72341
